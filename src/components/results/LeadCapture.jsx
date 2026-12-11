@@ -29,7 +29,7 @@ export default function LeadCapture({ onUpgrade }) {
     >
       <div className="lead-label">you've seen the problem. here's the fix.</div>
       <div className="lead-label">beta pricing</div>
-      <h2>Get the full report for <s>$79</s> $29.99 AUD →</h2>
+      <h2>get the full report for $29.99 AUD - beta price, $79 after</h2>
       <p className="lead-price-note">price increases as the product grows.</p>
       <p className="lead-sub">
         You know something is off. The full report tells you exactly what, why, and precisely what to do about it.
@@ -72,7 +72,7 @@ export default function LeadCapture({ onUpgrade }) {
         Unlock everything for $29.99 AUD →
       </button>
       <p className="lead-price-note">
-        One-time payment · Secure checkout via Stripe · Instant access
+        one-time payment · no subscription · 30 days unlimited access · secure checkout via stripe
       </p>
     </motion.div>
   )

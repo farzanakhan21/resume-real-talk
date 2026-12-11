@@ -64,6 +64,7 @@ export default function TermsPage({ onNavigate }) {
             <ul>
               <li>All payments are processed securely via Stripe</li>
               <li>Beta pricing is subject to change without notice</li>
+              <li>Paid access lasts 30 days from the date of payment and includes unlimited analyses for the email address used at checkout. It does not renew and there is no subscription.</li>
               <li>All sales are final. Due to the nature of digital services, we do not offer refunds once your analysis has been generated</li>
               <li>If you experience a technical issue that prevents you from receiving your results, please contact <a href="mailto:farzana@noturregularhr.com">farzana@noturregularhr.com</a> and we will resolve it</li>
             </ul>

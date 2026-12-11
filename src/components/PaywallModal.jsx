@@ -31,12 +31,15 @@ export default function PaywallModal({ email, onClose, onUpgrade, loading }) {
           <button className="modal__close" onClick={onClose}>✕</button>
           <div className="modal__badge">you've been roasted before</div>
           <div className="modal__badge">beta pricing</div>
-          <h2>Once is free. Twice is <s>$79</s> $29.99.</h2>
+          <h2>once is free. twice is $29.99.</h2>
           <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', fontFamily: 'var(--mono)' }}>
-            price increases as the product grows.
+            beta price. it goes to $79 when beta ends.
           </p>
           <p>
             You've already had your free roast. Unlock the full report - LinkedIn rewrite, 30-day visibility plan, PDF download, and more.
+          </p>
+          <p>
+            that gets you 30 days of unlimited roasts. fix it, re-upload, see if it actually landed. as many times as you need.
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '1.75rem' }}>
@@ -86,7 +89,7 @@ export default function PaywallModal({ email, onClose, onUpgrade, loading }) {
             </button>
           </div>
           <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', marginTop: '0.75rem', fontFamily: 'var(--mono)' }}>
-            One-time payment · Secure checkout via Stripe · Instant access
+            one-time payment · no subscription · 30 days unlimited access · secure checkout via stripe
           </p>
           <p style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', marginTop: '0.35rem' }}>
             All sales are final. No refunds on digital products.

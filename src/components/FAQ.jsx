@@ -24,7 +24,11 @@ const GENERAL = [
   },
   {
     q: "What's the difference between free and paid?",
-    a: "The free report shows your overall score, category scores and top issues - enough to know something's wrong. The paid report ($29.99 AUD) tells you exactly why and gives you the full plan to fix it - detailed recommendations, rewrite suggestions, LinkedIn profile rewrite, networking strategy and PDF download.",
+    a: "The free report shows your overall score, category scores and top issues - enough to know something's wrong. The paid report ($29.99 AUD) tells you exactly why and gives you the full plan to fix it - detailed recommendations, rewrite suggestions, LinkedIn profile rewrite, networking strategy and PDF download. You also get 30 days of unlimited access, so you can rewrite, re-upload and re-roast as many times as you need.",
+  },
+  {
+    q: "how long do i get?",
+    a: "30 days of unlimited roasts from the day you pay. rewrite, re-upload, re-roast. no subscription, nothing renews. beta price is $29.99 and it's going up to $79, so if you're buying, buy now.",
   },
   {
     q: "What's coming next?",

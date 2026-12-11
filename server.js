@@ -1186,6 +1186,7 @@ async function sendUpgradeConfirmEmail(to) {
     + '<tr><td style="background:#FFFFFF;padding:40px 36px 36px;border-left:1px solid #E8E8E4;border-right:1px solid #E8E8E4;border-bottom:1px solid #E8E8E4;border-radius:0 0 12px 12px;">'
     + '<p style="margin:0 0 22px;font-size:15px;color:#0A0A0A;line-height:1.75;">hey ' + firstName + ',</p>'
     + '<p style="margin:0 0 22px;font-size:15px;color:#0A0A0A;line-height:1.75;">you\'re in. payment confirmed - your full report is now unlocked.</p>'
+    + '<p style="margin:0 0 22px;font-size:15px;color:#0A0A0A;line-height:1.75;">you\'ve got 30 days of unlimited roasts from today - rewrite, re-upload, go again.</p>'
     + '<p style="margin:0 0 22px;font-size:15px;color:#0A0A0A;line-height:1.75;">head back to the browser where you did your analysis - your full results are loaded and waiting.</p>'
     + '<p style="margin:0 0 12px;font-size:13px;color:#888;">your full report includes:</p>'
     + '<ul style="margin:0 0 28px;padding-left:20px;color:#0A0A0A;font-size:13px;line-height:2.1;">'

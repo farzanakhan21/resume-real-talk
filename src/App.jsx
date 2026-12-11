@@ -119,6 +119,8 @@ export default function App() {
         .then(data => {
           if (data.paid) {
             const resolvedEmail = data.email || email || ''
+            // Remembered so the server can verify paid access via Stripe if Supabase is down
+            try { localStorage.setItem('nrhr_paid_session', JSON.stringify({ sessionId, email: resolvedEmail })) } catch {}
             setIsPaid(true)
             setUserEmail(resolvedEmail)
             const saved = sessionStorage.getItem('nrhr_session')
@@ -206,6 +208,12 @@ export default function App() {
       fd.append('company', pendingData.company || '')
       fd.append('previousIndustry', pendingData.previousIndustry || '')
       fd.append('email', email)
+      try {
+        const paidSession = JSON.parse(localStorage.getItem('nrhr_paid_session') || 'null')
+        if (paidSession?.sessionId && paidSession.email?.toLowerCase() === email.toLowerCase().trim()) {
+          fd.append('sessionId', paidSession.sessionId)
+        }
+      } catch {}
 
       const res = await fetch('/api/analyze', { method: 'POST', body: fd })
       const json = await res.json()

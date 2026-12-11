@@ -74,25 +74,6 @@ const resend = config.RESEND_API_KEY && !config.RESEND_API_KEY.includes('YOUR')
   ? new Resend(config.RESEND_API_KEY)
   : null;
 
-// ── Email tracking helpers ─────────────────────────────────────────────────
-const EMAILS_PATH = path.join(__dirname, 'emails.json');
-
-function readEmails() {
-  try {
-    return JSON.parse(readFileSync(EMAILS_PATH, 'utf8'));
-  } catch {
-    return { used: [], paid: [] };
-  }
-}
-
-function writeEmails(data) {
-  try {
-    writeFileSync(EMAILS_PATH, JSON.stringify(data, null, 2));
-  } catch {
-    // Vercel serverless: filesystem is read-only - email tracking is in-memory only
-  }
-}
-
 // ── Analysis tracking helpers ──────────────────────────────────────────────
 const ANALYSES_PATH = path.join(__dirname, 'analyses.json');
 
@@ -300,8 +281,10 @@ async function findPaidRowFilter(session, email) {
   return rows.length ? `id=eq.${rows[0].id}` : null;
 }
 
+// Returns true only if THIS call newly recorded the payment; false if it was
+// already recorded (by the webhook or the redirect) or couldn't be written.
 async function recordPayment(sessionOrId, email) {
-  if (!config.SUPABASE_URL || !config.SUPABASE_KEY || !stripe) return;
+  if (!config.SUPABASE_URL || !config.SUPABASE_KEY || !stripe) return false;
   try {
     const sessionId = typeof sessionOrId === 'string' ? sessionOrId : sessionOrId.id;
     const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['discounts.promotion_code'] });
@@ -313,13 +296,13 @@ async function recordPayment(sessionOrId, email) {
     );
     if (existing.ok && (await existing.json()).length) {
       console.log('[DB] Payment already recorded for session:', session.id);
-      return;
+      return false;
     }
 
     const filter = await findPaidRowFilter(session, email);
     if (!filter) {
       console.error('[DB] recordPayment: no analysis row found for session', session.id, email);
-      return;
+      return false;
     }
 
     const payment = {
@@ -328,25 +311,34 @@ async function recordPayment(sessionOrId, email) {
       promo_code: await getSessionPromoCode(session),
       stripe_session_id: session.id,
     };
-    const patch = (body) => fetch(`${config.SUPABASE_URL}/rest/v1/analyses?${filter}`, {
+    // The extra condition makes the write atomic: if two calls race, Postgres
+    // re-checks it after the first commits, so only one gets a row back.
+    const patch = (body, condition) => fetch(`${config.SUPABASE_URL}/rest/v1/analyses?${filter}&${condition}`, {
       method: 'PATCH',
-      headers: { ...supabaseHeaders(), 'Prefer': 'return=minimal' },
+      headers: { ...supabaseHeaders(), 'Prefer': 'return=representation' },
       body: JSON.stringify(body),
     });
 
-    let res = await patch(payment);
+    let res = await patch(payment, 'stripe_session_id=is.null');
     if (!res.ok) {
       // Payment columns migration not run yet — never lose the is_paid flag
       console.warn('[DB] Payment-details update failed (migration not run?), falling back to is_paid only:', await res.text());
-      res = await patch({ is_paid: true });
+      res = await patch({ is_paid: true }, 'is_paid=eq.false');
     }
     if (!res.ok) {
       console.error('[DB] Supabase recordPayment failed:', res.status, await res.text());
-    } else {
-      console.log(`[DB] Payment recorded: ${filter} | ${payment.amount_paid}c | promo=${payment.promo_code || '-'} | ${session.id}`);
+      return false;
     }
+    const updated = await res.json();
+    if (!updated.length) {
+      console.log('[DB] Payment not newly recorded (row already paid):', filter, session.id);
+      return false;
+    }
+    console.log(`[DB] Payment recorded: ${filter} | ${payment.amount_paid}c | promo=${payment.promo_code || '-'} | ${session.id}`);
+    return true;
   } catch (err) {
     console.error('[DB] Supabase recordPayment error:', err.message);
+    return false;
   }
 }
 
@@ -428,6 +420,73 @@ function escHtml(str) {
 }
 
 
+// ── Paywall status (Supabase is the source of truth) ───────────────────────
+// Paid access lasts 30 days from the purchase date (the date of the paid row).
+const PAID_ACCESS_DAYS = 30;
+const PAID_ACCESS_MS = PAID_ACCESS_DAYS * 24 * 60 * 60 * 1000;
+
+// Decide free/paid status from an email's analysis rows.
+// Purchases are rows with a stripe_session_id. A "legacy" purchase (paid before
+// payment tracking existed) is the EARLIEST is_paid row without a session id,
+// and only if no tracked purchase came before it — so paid re-runs (also saved
+// with is_paid=true) never extend the 30-day window.
+function computeEmailStatus(rows, now = Date.now()) {
+  const purchases = rows.filter(r => r.is_paid && r.stripe_session_id).map(r => new Date(r.date).getTime());
+  const untracked = rows.filter(r => r.is_paid && !r.stripe_session_id).map(r => new Date(r.date).getTime());
+  if (untracked.length) {
+    const earliestUntracked = Math.min(...untracked);
+    if (!purchases.some(t => t <= earliestUntracked)) purchases.push(earliestUntracked);
+  }
+  const lastPurchase = purchases.length ? Math.max(...purchases) : null;
+  return {
+    hasUsedFree: rows.length > 0,
+    hasPaid: lastPurchase !== null && now - lastPurchase <= PAID_ACCESS_MS,
+  };
+}
+
+// Returns { hasUsedFree, hasPaid }. THROWS if status can't be determined —
+// callers must fail closed (paywall), never open to unlimited free reports.
+async function getEmailStatus(email) {
+  const normalised = (email || '').toLowerCase().trim();
+  if (!config.SUPABASE_URL || !config.SUPABASE_KEY) {
+    // Local dev only: read the local analyses.json. In production (or on Vercel,
+    // where that file is read-only and never grows) refuse rather than fail open.
+    if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+      throw new Error('Supabase not configured - cannot verify paywall status');
+    }
+    const rows = readAnalyses()
+      .filter(a => (a.email || '').toLowerCase() === normalised)
+      .map(a => ({ date: a.date, is_paid: a.isPaid, stripe_session_id: a.stripeSessionId || null }));
+    return computeEmailStatus(rows);
+  }
+  const url = (cols) => `${config.SUPABASE_URL}/rest/v1/analyses?email=eq.${encodeURIComponent(normalised)}&select=${cols}&order=date.desc&limit=500`;
+  let res = await fetch(url('date,is_paid,stripe_session_id'), { headers: supabaseHeaders() });
+  if (res.status === 400) {
+    // stripe_session_id column missing (payment migration not run): every
+    // paid row is treated as legacy.
+    console.warn('[Paywall] stripe_session_id unavailable, using is_paid only:', await res.text());
+    res = await fetch(url('date,is_paid'), { headers: supabaseHeaders() });
+  }
+  if (!res.ok) throw new Error(`Supabase status lookup failed: ${res.status} ${await res.text()}`);
+  return computeEmailStatus(await res.json());
+}
+
+// Fail-open path for paid users only: a Stripe Checkout Session that is
+// complete, belongs to this email and is within the paid-access window.
+async function verifyPaidSession(sessionId, email) {
+  if (!stripe || !sessionId || !/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return false;
+  try {
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    const complete = session.payment_status === 'paid' || session.payment_status === 'no_payment_required';
+    const sessionEmail = (session.customer_email || session.metadata?.email || '').toLowerCase().trim();
+    const recent = Date.now() - session.created * 1000 <= PAID_ACCESS_MS;
+    return complete && !!sessionEmail && sessionEmail === (email || '').toLowerCase().trim() && recent;
+  } catch (err) {
+    console.error('[Paywall] Stripe session verification failed:', err.message);
+    return false;
+  }
+}
+
 // ── Stripe webhook MUST be before express.json() ───────────────────────────
 app.post('/api/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
   if (!stripe || !config.STRIPE_WEBHOOK_SECRET || config.STRIPE_WEBHOOK_SECRET.includes('YOUR')) {
@@ -451,12 +510,13 @@ app.post('/api/webhook', express.raw({ type: 'application/json' }), async (req, 
       // it fires even when the buyer never returns to the success URL (which
       // is what otherwise triggers /api/verify-payment). Awaited before we
       // respond so the write completes on serverless before the function freezes.
-      await recordPayment(session, normalised);
-      // Keep the local paid list too (best-effort; ephemeral on Vercel serverless).
-      const emails = readEmails();
-      if (!emails.paid.includes(normalised)) {
-        emails.paid.push(normalised);
-        writeEmails(emails);
+      const isNew = await recordPayment(session, normalised);
+      // Whichever of webhook / verify-payment records the purchase first sends
+      // the confirmation, so it goes out exactly once per purchase.
+      if (isNew) {
+        await sendUpgradeConfirmEmail(normalised).catch(err =>
+          console.error('[Email] Upgrade confirm failed (webhook):', err.message)
+        );
       }
       console.log('[Webhook] checkout.session.completed recorded paid for:', normalised);
     }
@@ -550,16 +610,14 @@ app.get('/api/verify-payment', async (req, res) => {
     const isComplete = session.payment_status === 'paid' || session.payment_status === 'no_payment_required';
 
     if (isComplete) {
-      const emails = readEmails();
       const normalised = (email || session.customer_email || '').toLowerCase().trim();
       // Record payment against the analysis row that triggered checkout.
       // Awaited so the write completes before the serverless function freezes;
       // idempotent, so it's safe alongside the webhook.
-      await recordPayment(session, normalised);
-      if (normalised && !emails.paid.includes(normalised)) {
-        emails.paid.push(normalised);
-        writeEmails(emails);
-        // Send upgrade confirmation email (fire and forget)
+      const isNew = await recordPayment(session, normalised);
+      // Only the call that newly recorded this purchase sends the confirmation
+      // (the webhook may have got there first and sent it already).
+      if (isNew && normalised) {
         sendUpgradeConfirmEmail(normalised).catch(err =>
           console.error('[Email] Upgrade confirm failed:', err.message)
         );
@@ -580,8 +638,7 @@ app.post('/api/resend-results', async (req, res) => {
   if (!email || !data) return res.status(400).json({ error: 'Missing email or data.' });
   const normalised = email.toLowerCase().trim();
 
-  // Verify payment via Stripe session (primary) - avoids depending on emails.json
-  // which silently fails to write on Vercel's read-only serverless filesystem.
+  // Verify payment via Stripe session (primary), falling back to Supabase status.
   let verified = false;
   let verifiedSession = null;
   if (sessionId && stripe) {
@@ -597,11 +654,14 @@ app.post('/api/resend-results', async (req, res) => {
     }
   }
 
-  // Fallback: check in-memory emails list (works locally, not on Vercel serverless)
+  // Fallback: paid status from Supabase (fails closed on error)
   if (!verified) {
-    const emails = readEmails();
-    verified = emails.paid.includes(normalised);
-    console.log(`[resend-results] fallback emails.paid check: ${verified}`);
+    try {
+      verified = (await getEmailStatus(normalised)).hasPaid;
+      console.log(`[resend-results] fallback Supabase hasPaid check: ${verified}`);
+    } catch (err) {
+      console.error('[resend-results] Supabase status check failed:', err.message);
+    }
   }
 
   if (!verified) {
@@ -1187,7 +1247,7 @@ async function sendResultsEmail(to, jobTitle, data, isPaid, resultId) {
 app.post('/api/analyze', upload.single('resume'), async (req, res) => {
   if (!client) return res.status(503).json({ error: 'ANTHROPIC_API_KEY is not configured. Add it to Vercel Environment Variables.' });
   try {
-    const { jobTitle, roleCategory, industry, department, company, email, testPaid, careerSituation, timeframe, previousIndustry } = req.body;
+    const { jobTitle, roleCategory, industry, department, company, email, testPaid, careerSituation, timeframe, previousIndustry, sessionId } = req.body;
     if (!req.file) return res.status(400).json({ error: 'No file uploaded.' });
     // Verify PDF magic bytes regardless of MIME type header
     if (req.file.buffer.slice(0, 5).toString('ascii') !== '%PDF-') {
@@ -1203,11 +1263,20 @@ app.post('/api/analyze', upload.single('resume'), async (req, res) => {
     if (isTestPaid) console.log('[Test] test=paid flag active - bypassing paywall and generating full paid report');
 
     const normalised = email.toLowerCase().trim();
-    const emails = readEmails();
-    const alreadyUsed = emails.used.includes(normalised);
-    const isPaid = isTestPaid || emails.paid.includes(normalised);
+    let hasUsedFree, hasPaid;
+    try {
+      ({ hasUsedFree, hasPaid } = await getEmailStatus(normalised));
+    } catch (err) {
+      // Can't read status: only a verified Stripe session gets through (paid).
+      // Everyone else hits the paywall — never fail open to free reports.
+      console.error('[Paywall] Status lookup failed for', normalised, '-', err.message);
+      hasUsedFree = true;
+      hasPaid = await verifyPaidSession(sessionId, normalised);
+      console.log(`[Paywall] Fail-${hasPaid ? 'open (verified Stripe session)' : 'closed'} for`, normalised);
+    }
+    const isPaid = isTestPaid || hasPaid;
 
-    if (alreadyUsed && !isPaid) {
+    if (hasUsedFree && !isPaid) {
       return res.json({ paywalled: true });
     }
 
@@ -1444,11 +1513,6 @@ Return EXACTLY this JSON structure. No markdown fences, no extra text, only vali
     };
     parsed = decodeDeep(parsed);
 
-    if (!alreadyUsed) {
-      emails.used.push(normalised);
-      writeEmails(emails);
-    }
-
     // Generate a unique ID for this result so it can be retrieved later
     const resultId = randomUUID();
 
@@ -1460,9 +1524,11 @@ Return EXACTLY this JSON structure. No markdown fences, no extra text, only vali
       console.error('[Email] Fire-and-forget failed:', err.message, err.statusCode, JSON.stringify(err))
     );
 
-    // Upload resume PDF to Supabase Storage then save analysis record
+    // Upload resume PDF to Supabase Storage then save analysis record.
+    // Awaited: this row is what marks the free report as used, and on Vercel
+    // un-awaited work can be frozen once the response is sent.
     const resumeFilename = `${resultId}.pdf`;
-    uploadResume(req.file.buffer, resumeFilename).then(uploaded => {
+    await uploadResume(req.file.buffer, resumeFilename).then(uploaded => {
       return saveAnalysis({
         email: normalised,
         date: new Date().toISOString(),
@@ -1476,7 +1542,7 @@ Return EXACTLY this JSON structure. No markdown fences, no extra text, only vali
         resumeUrl: uploaded ? `resumes/${resumeFilename}` : null,
         resumeExpiresAt: uploaded ? uploaded.expiresAt : null,
       });
-    }).catch(err => console.error('[DB] saveAnalysis fire-and-forget failed:', err.message));
+    }).catch(err => console.error('[DB] saveAnalysis failed:', err.message));
 
     res.json({ success: true, data: parsed, isPaid, resultId });
   } catch (err) {

@@ -258,25 +258,95 @@ async function deleteExpiredResumes() {
 deleteExpiredResumes();
 setInterval(deleteExpiredResumes, 24 * 60 * 60 * 1000);
 
-async function markAnalysisPaid(email) {
-  if (!config.SUPABASE_URL || !config.SUPABASE_KEY) return;
+// ── Payment recording ──────────────────────────────────────────────────────
+// Records a completed Stripe checkout against the ONE analysis row that
+// triggered it (session.metadata.result_id), with amount + promo code.
+// Idempotent: the webhook, /api/verify-payment and /api/resend-results can all
+// fire for the same session — only the first write lands.
+
+const UUID_RE = /^[0-9a-f-]{36}$/i;
+
+// Resolve the promotion code (customer-facing code, e.g. "LAUNCH50") used on a session.
+async function getSessionPromoCode(session) {
   try {
-    const res = await fetch(
-      `${config.SUPABASE_URL}/rest/v1/analyses?email=eq.${encodeURIComponent(email)}&order=date.desc&limit=1`,
-      {
-        method: 'PATCH',
-        headers: { ...supabaseHeaders(), 'Prefer': 'return=minimal' },
-        body: JSON.stringify({ is_paid: true }),
-      }
+    const fromDiscounts = (session.discounts || []).find(d => d.promotion_code)?.promotion_code;
+    let promo = fromDiscounts;
+    if (!promo && session.total_details?.amount_discount > 0) {
+      // Older API versions: discounts only appear in the expanded breakdown
+      const s = await stripe.checkout.sessions.retrieve(session.id, { expand: ['total_details.breakdown'] });
+      promo = s.total_details?.breakdown?.discounts?.find(d => d.discount?.promotion_code)?.discount?.promotion_code;
+    }
+    if (!promo) return null;
+    if (typeof promo === 'string') promo = await stripe.promotionCodes.retrieve(promo);
+    return promo.code || null;
+  } catch (err) {
+    console.error('[Payment] Could not resolve promo code for', session.id, err.message);
+    return null;
+  }
+}
+
+// Find the id of the row to mark: the result_id from checkout metadata, or
+// (for sessions created before metadata existed) the latest row for the email.
+async function findPaidRowFilter(session, email) {
+  const resultId = session.metadata?.result_id;
+  if (resultId && UUID_RE.test(resultId)) return `result_id=eq.${encodeURIComponent(resultId)}`;
+  if (!email) return null;
+  const res = await fetch(
+    `${config.SUPABASE_URL}/rest/v1/analyses?email=eq.${encodeURIComponent(email)}&select=id&order=date.desc&limit=1`,
+    { headers: supabaseHeaders() }
+  );
+  if (!res.ok) return null;
+  const rows = await res.json();
+  return rows.length ? `id=eq.${rows[0].id}` : null;
+}
+
+async function recordPayment(sessionOrId, email) {
+  if (!config.SUPABASE_URL || !config.SUPABASE_KEY || !stripe) return;
+  try {
+    const sessionId = typeof sessionOrId === 'string' ? sessionOrId : sessionOrId.id;
+    const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['discounts.promotion_code'] });
+
+    // Already recorded? (webhook and redirect both fire for one checkout)
+    const existing = await fetch(
+      `${config.SUPABASE_URL}/rest/v1/analyses?stripe_session_id=eq.${encodeURIComponent(session.id)}&select=id&limit=1`,
+      { headers: supabaseHeaders() }
     );
+    if (existing.ok && (await existing.json()).length) {
+      console.log('[DB] Payment already recorded for session:', session.id);
+      return;
+    }
+
+    const filter = await findPaidRowFilter(session, email);
+    if (!filter) {
+      console.error('[DB] recordPayment: no analysis row found for session', session.id, email);
+      return;
+    }
+
+    const payment = {
+      is_paid: true,
+      amount_paid: session.amount_total ?? 0,
+      promo_code: await getSessionPromoCode(session),
+      stripe_session_id: session.id,
+    };
+    const patch = (body) => fetch(`${config.SUPABASE_URL}/rest/v1/analyses?${filter}`, {
+      method: 'PATCH',
+      headers: { ...supabaseHeaders(), 'Prefer': 'return=minimal' },
+      body: JSON.stringify(body),
+    });
+
+    let res = await patch(payment);
     if (!res.ok) {
-      const msg = await res.text();
-      console.error('[DB] Supabase markAnalysisPaid failed:', res.status, msg);
+      // Payment columns migration not run yet — never lose the is_paid flag
+      console.warn('[DB] Payment-details update failed (migration not run?), falling back to is_paid only:', await res.text());
+      res = await patch({ is_paid: true });
+    }
+    if (!res.ok) {
+      console.error('[DB] Supabase recordPayment failed:', res.status, await res.text());
     } else {
-      console.log('[DB] Marked is_paid=true in Supabase for:', email);
+      console.log(`[DB] Payment recorded: ${filter} | ${payment.amount_paid}c | promo=${payment.promo_code || '-'} | ${session.id}`);
     }
   } catch (err) {
-    console.error('[DB] Supabase markAnalysisPaid error:', err.message);
+    console.error('[DB] Supabase recordPayment error:', err.message);
   }
 }
 
@@ -285,10 +355,14 @@ async function fetchAnalyses() {
     try {
       // Explicitly select only the columns needed — avoids pulling large results_data JSONB
       // which can make the response huge and cause truncation or timeouts.
-      const res = await fetch(
-        `${config.SUPABASE_URL}/rest/v1/analyses?select=email,date,job_title,industry,career_situation,timeframe,is_paid&order=date.desc&limit=1000`,
-        { headers: supabaseHeaders() }
-      );
+      const baseCols = 'email,date,job_title,industry,career_situation,timeframe,is_paid';
+      const url = (cols) => `${config.SUPABASE_URL}/rest/v1/analyses?select=${cols}&order=date.desc&limit=1000`;
+      let res = await fetch(url(`${baseCols},amount_paid,promo_code,stripe_session_id`), { headers: supabaseHeaders() });
+      if (!res.ok) {
+        // Payment columns migration not run yet — still show the dashboard
+        console.warn('[DB] Payment columns unavailable, loading base columns:', await res.text());
+        res = await fetch(url(baseCols), { headers: supabaseHeaders() });
+      }
       if (!res.ok) {
         console.error('[DB] Supabase fetch failed:', res.status, await res.text());
         return [];
@@ -303,6 +377,9 @@ async function fetchAnalyses() {
         careerSituation: r.career_situation || '',
         timeframe: r.timeframe || '',
         isPaid: r.is_paid || false,
+        amountPaid: r.amount_paid ?? null,
+        promoCode: r.promo_code || null,
+        stripeSessionId: r.stripe_session_id || null,
       }));
     } catch (err) {
       console.error('[DB] Supabase fetchAnalyses error:', err.message);
@@ -369,12 +446,12 @@ app.post('/api/webhook', express.raw({ type: 'application/json' }), async (req, 
     const email = session.customer_email || session.metadata?.email;
     if (email) {
       const normalised = email.toLowerCase().trim();
-      // Record the payment in Supabase (is_paid=true) — this is the store the
+      // Record the payment in Supabase (is_paid + amount/promo/session id) — this is the store the
       // admin panel reads. The webhook is the reliable, out-of-band record:
       // it fires even when the buyer never returns to the success URL (which
       // is what otherwise triggers /api/verify-payment). Awaited before we
       // respond so the write completes on serverless before the function freezes.
-      await markAnalysisPaid(normalised);
+      await recordPayment(session, normalised);
       // Keep the local paid list too (best-effort; ephemeral on Vercel serverless).
       const emails = readEmails();
       if (!emails.paid.includes(normalised)) {
@@ -401,7 +478,7 @@ app.post('/api/create-checkout', async (req, res) => {
   if (!stripe) {
     return res.status(503).json({ error: 'Payment not configured. Add Stripe keys to config.json.' });
   }
-  const { email, promoCode } = req.body;
+  const { email, promoCode, resultId } = req.body;
   if (!email) return res.status(400).json({ error: 'Email required.' });
 
   try {
@@ -436,7 +513,11 @@ app.post('/api/create-checkout', async (req, res) => {
       mode: 'payment',
       success_url: `${reqOrigin}?payment=success&session_id={CHECKOUT_SESSION_ID}&email=${encodeURIComponent(email)}`,
       cancel_url: `${reqOrigin}?payment=cancelled`,
-      metadata: { email: email.toLowerCase().trim() },
+      metadata: {
+        email: email.toLowerCase().trim(),
+        // The analysis row this checkout pays for — only that row gets marked paid
+        ...(resultId && UUID_RE.test(resultId) ? { result_id: resultId } : {}),
+      },
     };
 
     // discounts and allow_promotion_codes are mutually exclusive in Stripe
@@ -471,13 +552,13 @@ app.get('/api/verify-payment', async (req, res) => {
     if (isComplete) {
       const emails = readEmails();
       const normalised = (email || session.customer_email || '').toLowerCase().trim();
+      // Record payment against the analysis row that triggered checkout.
+      // Awaited so the write completes before the serverless function freezes;
+      // idempotent, so it's safe alongside the webhook.
+      await recordPayment(session, normalised);
       if (normalised && !emails.paid.includes(normalised)) {
         emails.paid.push(normalised);
         writeEmails(emails);
-        // Update Supabase record to is_paid = true (fire and forget)
-        markAnalysisPaid(normalised).catch(err =>
-          console.error('[DB] markAnalysisPaid failed in verify-payment:', err.message)
-        );
         // Send upgrade confirmation email (fire and forget)
         sendUpgradeConfirmEmail(normalised).catch(err =>
           console.error('[Email] Upgrade confirm failed:', err.message)
@@ -502,12 +583,14 @@ app.post('/api/resend-results', async (req, res) => {
   // Verify payment via Stripe session (primary) - avoids depending on emails.json
   // which silently fails to write on Vercel's read-only serverless filesystem.
   let verified = false;
+  let verifiedSession = null;
   if (sessionId && stripe) {
     try {
       const session = await stripe.checkout.sessions.retrieve(sessionId);
       const isComplete = session.payment_status === 'paid' || session.payment_status === 'no_payment_required';
       const sessionEmail = (session.customer_email || session.metadata?.email || '').toLowerCase().trim();
       verified = isComplete && (!sessionEmail || sessionEmail === normalised);
+      if (verified) verifiedSession = session;
       console.log(`[resend-results] Stripe verify: status=${session.payment_status} sessionEmail=${sessionEmail} match=${verified}`);
     } catch (err) {
       console.error('[resend-results] Stripe session lookup failed:', err.message);
@@ -526,10 +609,13 @@ app.post('/api/resend-results', async (req, res) => {
     return res.status(403).json({ error: 'Payment not verified.' });
   }
 
-  // Update Supabase record to is_paid = true (fire and forget)
-  markAnalysisPaid(normalised).catch(err =>
-    console.error('[DB] markAnalysisPaid failed in resend-results:', err.message)
-  );
+  // Record payment against the triggering row (no-op if webhook/verify already did).
+  // Only when tied to a real Stripe session — never mark the latest row by email alone.
+  if (verifiedSession) {
+    recordPayment(verifiedSession, normalised).catch(err =>
+      console.error('[DB] recordPayment failed in resend-results:', err.message)
+    );
+  }
   console.log(`[Email] resend-results: sending paid PDF to ${normalised}`);
   sendPaidResultsEmail(normalised, jobTitle || '', data).catch(err =>
     console.error('[Email] resend-results send failed:', err.message)
@@ -1534,11 +1620,44 @@ function adminLoginPage(errorMsg) {
 </html>`;
 }
 
+// Plan state per row, so the dashboard counts real sales, not paid access:
+//   paid   - Stripe checkout with amount > 0         -> "Paid $29.99"
+//   code   - Stripe checkout at $0 via promo code    -> "Code: XXX"
+//   legacy - is_paid row from before payment tracking -> "Paid"
+//   rerun  - any later analysis by an email that already bought -> "Re-run"
+//   free   - everything else                         -> "Free"
+function planStates(analyses) {
+  const states = new Map();
+  const boughtEmails = new Set();
+  const chronological = [...analyses].sort((a, b) => new Date(a.date) - new Date(b.date));
+  for (const a of chronological) {
+    const key = (a.email || '').toLowerCase();
+    let state;
+    if (a.stripeSessionId) {
+      state = a.amountPaid > 0
+        ? { kind: 'paid', label: `Paid $${(a.amountPaid / 100).toFixed(2)}` }
+        : { kind: 'code', label: `Code: ${a.promoCode || '?'}` };
+    } else if (boughtEmails.has(key)) {
+      state = { kind: 'rerun', label: 'Re-run' };
+    } else if (a.isPaid) {
+      state = { kind: 'legacy', label: 'Paid' };
+    } else {
+      state = { kind: 'free', label: 'Free' };
+    }
+    if (state.kind === 'paid' || state.kind === 'code' || state.kind === 'legacy') boughtEmails.add(key);
+    states.set(a, state);
+  }
+  return states;
+}
+
 function adminDashboardPage(analyses) {
+  const states = planStates(analyses);
+  const count = (...kinds) => analyses.filter(a => kinds.includes(states.get(a).kind)).length;
   const total = analyses.length;
-  const paid = analyses.filter(a => a.isPaid).length;
-  const free = total - paid;
-  const convRate = total > 0 ? ((paid / total) * 100).toFixed(1) : '0.0';
+  const paid = count('paid', 'code', 'legacy');
+  const free = count('free');
+  const reruns = count('rerun');
+  const convRate = (paid + free) > 0 ? ((paid / (paid + free)) * 100).toFixed(1) : '0.0';
 
   const roleCounts = {};
   const industryCounts = {};
@@ -1596,6 +1715,8 @@ function adminDashboardPage(analyses) {
     .badge{display:inline-block;padding:0.15rem 0.55rem;border-radius:20px;font-size:0.67rem;font-weight:700;letter-spacing:0.04em}
     .paid{background:rgba(45,27,105,0.1);color:#2D1B69}
     .free{background:#f0ede8;color:#888}
+    .code{background:rgba(196,140,20,0.12);color:#8a5a00}
+    .rerun{background:transparent;color:#aaa;border:1px dashed #ddd}
     .empty{padding:2rem;text-align:center;color:#aaa;font-size:0.85rem}
     .ts{white-space:nowrap;color:#aaa;font-size:0.78rem}
     .dim{color:#aaa;font-size:0.78rem}
@@ -1611,9 +1732,9 @@ function adminDashboardPage(analyses) {
   </div>
   <div class="main">
     <div class="stats">
-      <div class="stat"><div class="stat__label">Total Analyses</div><div class="stat__value">${total}</div></div>
+      <div class="stat"><div class="stat__label">Total Analyses</div><div class="stat__value">${total}</div><div class="stat__sub">${reruns} re-run${reruns === 1 ? '' : 's'}</div></div>
       <div class="stat"><div class="stat__label">Free Reports</div><div class="stat__value">${free}</div></div>
-      <div class="stat"><div class="stat__label">Paid Conversions</div><div class="stat__value">${paid}</div></div>
+      <div class="stat"><div class="stat__label">Paid Conversions</div><div class="stat__value">${paid}</div><div class="stat__sub">${count('paid')} paid &middot; ${count('code')} via code</div></div>
       <div class="stat"><div class="stat__label">Conversion Rate</div><div class="stat__value">${convRate}%</div><div class="stat__sub">free &rarr; paid</div></div>
     </div>
 
@@ -1653,7 +1774,7 @@ function adminDashboardPage(analyses) {
               <td>${escHtml(a.industry)}</td>
               <td>${escHtml(a.careerSituation)}</td>
               <td class="dim">${escHtml(a.timeframe)}</td>
-              <td><span class="badge ${a.isPaid ? 'paid' : 'free'}">${a.isPaid ? 'Paid' : 'Free'}</span></td>
+              <td>${(() => { const st = states.get(a); const cls = st.kind === 'legacy' ? 'paid' : st.kind; return `<span class="badge ${cls}"${a.promoCode && st.kind === 'paid' ? ` title="Code: ${escHtml(a.promoCode)}"` : ''}>${escHtml(st.label)}</span>`; })()}</td>
             </tr>`).join('')}
           </tbody>
         </table>

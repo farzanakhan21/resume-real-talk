@@ -192,6 +192,11 @@ grant execute on function rmr_refund_rewrite(uuid) to service_role;
 create table if not exists rmr_migrations (name text primary key, applied_at timestamptz not null default now());
 alter table rmr_migrations enable row level security;
 
+-- Explicit API permissions on the new tables: the server's service_role key only.
+-- (Does not change anything on the existing analyses table.)
+grant select, insert, update, delete on purchases, usage_flags, rmr_environment, rmr_auth_codes, rmr_rate_limits, rmr_migrations to service_role;
+revoke all on purchases, usage_flags, rmr_environment, rmr_auth_codes, rmr_rate_limits, rmr_migrations from anon, authenticated;
+
 do $$
 begin
   if exists (select 1 from rmr_migrations where name = 'legacy_beta_backfill_2026_12') then

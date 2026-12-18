@@ -28,13 +28,14 @@ import {
 } from './lib/entitlements.js';
 import {
   safeEqual, signAdminSession, verifyAdminSession, parseCookies, clientIp, checkRateLimits,
-  emailCode, verifyEmailCode, signCustomerSession, verifyCustomerSession, keyedHash, ipPrefix, resumeOwnerFingerprint,
+  newOneTimeCode, hashOneTimeCode, signCustomerSession, verifyCustomerSession, keyedHash, ipPrefix, resumeOwnerFingerprint,
 } from './lib/security.js';
 import {
   escHtml, buildFreeResultsEmail, buildPaidResultsEmail, buildCreditConfirmEmail, buildAccessLinksEmail, buildCodeEmail,
 } from './lib/emails.js';
 import { getPlan, purchaseTermsFor, isUnlimited } from './lib/plans.js';
 import { computeMetrics } from './lib/metrics.js';
+import { roleKey, simhash, annotateComparisons } from './lib/compare.js';
 import { adminLoginPage, adminDashboardPage } from './lib/adminPages.js';
 import { pdfToText } from './lib/pdfText.js';
 
@@ -76,7 +77,7 @@ export function loadConfig() {
     CUSTOMER_SESSION_DAYS: int('CUSTOMER_SESSION_DAYS', 30),
     // Fair use for paid (disclosed in Terms): pace, not a total cap
     PAID_ROASTS_PER_HOUR: int('PAID_ROASTS_PER_HOUR', 5),
-    PAID_ROASTS_PER_DAY: int('PAID_ROASTS_PER_DAY', 20),
+    PAID_ROASTS_PER_DAY: int('PAID_ROASTS_PER_DAY', 10),
     // Cost protection (circuit breakers, separate so free traffic can't lock out payers)
     AI_DAILY_FREE_CAP: int('AI_DAILY_FREE_CAP', 250),
     AI_DAILY_PAID_CAP: int('AI_DAILY_PAID_CAP', 1500),
@@ -93,8 +94,17 @@ export function loadConfig() {
     // Uploads: Vercel rejects request bodies over 4.5MB before our code runs
     MAX_UPLOAD_BYTES: int('MAX_UPLOAD_BYTES', 4 * 1024 * 1024),
     // Retention
-    FREE_RESULTS_RETENTION_DAYS: int('FREE_RESULTS_RETENTION_DAYS', 90),
+    FREE_RESULTS_RETENTION_DAYS: int('FREE_RESULTS_RETENTION_DAYS', 30),
+    // DESTRUCTIVE jobs are off until the owner explicitly enables them
     RETENTION_ENABLED: env('RETENTION_ENABLED') === 'true',
+    RESUME_PDF_DELETION_ENABLED: env('RESUME_PDF_DELETION_ENABLED') === 'true',
+    // Price safety: checkout refuses to start if Stripe's price differs from this
+    EXPECTED_PRICE_CENTS: int('EXPECTED_PRICE_CENTS', 2999),
+    EXPECTED_CURRENCY: env('EXPECTED_CURRENCY', 'aud').toLowerCase(),
+    // Environment isolation. Vercel sets VERCEL_ENV = production | preview | development.
+    VERCEL_ENV: process.env.VERCEL_ENV || '',
+    DEPLOY_ENV: env('DEPLOY_ENV'),                  // must be "staging" for a preview to do anything
+    EMAIL_ALLOWLIST: env('EMAIL_ALLOWLIST'),        // previews only email these (comma list; "@domain.com" allows a domain)
     IS_PRODUCTION: process.env.NODE_ENV === 'production' || !!process.env.VERCEL,
   };
 }
@@ -107,11 +117,11 @@ export function createApp(overrides = {}) {
   const config = { ...loadConfig(), ...(overrides.config || {}) };
   const log = overrides.log || console;
 
-  const client = 'anthropic' in overrides ? overrides.anthropic
+  let client = 'anthropic' in overrides ? overrides.anthropic
     : (config.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: config.ANTHROPIC_API_KEY, timeout: 90_000, maxRetries: 0 }) : null);
-  const stripe = 'stripe' in overrides ? overrides.stripe
+  let stripe = 'stripe' in overrides ? overrides.stripe
     : (config.STRIPE_SECRET_KEY && !config.STRIPE_SECRET_KEY.includes('YOUR') ? new Stripe(config.STRIPE_SECRET_KEY) : null);
-  const resend = 'resend' in overrides ? overrides.resend
+  let resend = 'resend' in overrides ? overrides.resend
     : (config.RESEND_API_KEY && !config.RESEND_API_KEY.includes('YOUR') ? new Resend(config.RESEND_API_KEY) : null);
   let db = overrides.db;
   if (!db) {
@@ -119,6 +129,24 @@ export function createApp(overrides = {}) {
     else if (!config.IS_PRODUCTION) { db = createMemoryDb(); log.warn('[DB] No Supabase configured - using in-memory store (local dev only).'); }
     else { db = null; log.error('[DB] SUPABASE_URL/SUPABASE_KEY missing in production - paywall and reports are disabled (fail closed).'); }
   }
+  // ── Preview isolation (both Vercel projects) ─────────────────────────────
+  // A preview build is INERT unless DEPLOY_ENV=staging is set for Preview.
+  // When it is, live Stripe keys are refused and email goes only to the
+  // allowlist, so a preview can never charge a card or email a customer.
+  const isPreview = config.VERCEL_ENV === 'preview' || config.VERCEL_ENV === 'development';
+  const stripeMode = /^sk_live_/.test(config.STRIPE_SECRET_KEY) ? 'live' : (/^sk_test_/.test(config.STRIPE_SECRET_KEY) ? 'test' : 'unknown');
+  const emailSafeMode = isPreview || config.DEPLOY_ENV === 'staging';
+  const allowlist = config.EMAIL_ALLOWLIST.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  let isolation = 'production';
+  if (isPreview && config.DEPLOY_ENV !== 'staging') {
+    client = null; stripe = null; resend = null; db = null;
+    isolation = 'inert-preview';
+    log.warn('[Isolation] Preview without DEPLOY_ENV=staging: AI, payments, email and database are all disabled.');
+  } else if (isPreview || config.DEPLOY_ENV === 'staging') {
+    isolation = 'staging';
+    if (stripeMode === 'live') { stripe = null; log.error('[Isolation] LIVE Stripe key in a staging/preview build - payments disabled.'); }
+  }
+
   const now = overrides.now || (() => new Date());
 
   const currentPlan = getPlan(config.CURRENT_PLAN); // throws on a typo - fail at boot, not at checkout
@@ -130,6 +158,22 @@ export function createApp(overrides = {}) {
 
   const app = express();
   app.disable('x-powered-by');
+
+  // Staging builds only use a database that is explicitly labelled staging
+  // (row in rmr_environment). Production's database never gets that label,
+  // so a misconfigured preview can't read or write customer data.
+  let envCheck = isolation === 'staging' && db ? null : 'ok';
+  app.use(async (req, res, next) => {
+    if (envCheck === 'ok' || !db) return next();
+    if (envCheck === null) {
+      envCheck = db.getEnvironmentLabel().then(label => {
+        if (label !== 'staging') { log.error(`[Isolation] Database is labelled "${label || 'none'}", not "staging" - database disabled for this build.`); db = null; }
+        envCheck = 'ok';
+      }).catch(err => { log.error('[Isolation] Could not read environment label - database disabled:', err.message); db = null; envCheck = 'ok'; });
+    }
+    if (envCheck && envCheck.then) await envCheck;
+    next();
+  });
 
   // ── helpers ───────────────────────────────────────────────────────────
   const fail = (res, status, error, extra = {}) => res.status(status).json({ error, ...extra });
@@ -145,24 +189,59 @@ export function createApp(overrides = {}) {
   }
   const sessionEmail = (req) => verifyCustomerSession(parseCookies(req).rmr_auth, config.SESSION_SECRET);
 
+  // One-time code: random, stored hashed, 10-minute expiry, single use, 5 attempts.
+  // Issuing a new code makes earlier ones unusable (only the latest is checked).
+  const CODE_TTL_MS = 10 * 60 * 1000;
+  const CODE_MAX_ATTEMPTS = 5;
   async function sendLoginCode(email) {
-    return sendEmail('CODE', email, buildCodeEmail({ to: email, code: emailCode(email, config.SESSION_SECRET) }));
+    const code = newOneTimeCode();
+    await db.insertAuthCode({ email, code_hash: hashOneTimeCode(email, code, config.SESSION_SECRET), expires_at: new Date(now().getTime() + CODE_TTL_MS).toISOString() });
+    return sendEmail('CODE', email, buildCodeEmail({ to: email, code }));
+  }
+  async function checkLoginCode(email, code) {
+    const c = String(code || '').replace(/\D/g, '');
+    const row = await db.getLatestAuthCode(email);
+    if (!row) return { ok: false, reason: 'none' };
+    if (row.used_at) return { ok: false, reason: 'used' };
+    if (new Date(row.expires_at) <= now()) return { ok: false, reason: 'expired' };
+    const attempts = await db.authAttempt(row.id);
+    if (attempts > CODE_MAX_ATTEMPTS) return { ok: false, reason: 'attempts' };
+    if (c.length !== 6 || !safeEqual(hashOneTimeCode(email, c, config.SESSION_SECRET), row.code_hash)) return { ok: false, reason: 'mismatch' };
+    return (await db.useAuthCode(row.id)) ? { ok: true } : { ok: false, reason: 'used' };
   }
 
-  // Live price from Stripe (cached), so the site never shows a stale price
+  // Checkout proves someone has a card, not that they own the email they typed.
+  // So paying only signs you in when the email has no other history (nothing
+  // to see but what you just bought). Otherwise a code goes to the inbox.
+  async function canSignInFromCheckout(email, purchase) {
+    const [rows, purchases] = await Promise.all([db.listAnalysesByEmail(email), db.listPurchasesByEmail(email)]);
+    const otherReports = rows.filter(r => r.status !== 'failed' && r.result_id !== purchase.result_id);
+    const otherPurchases = purchases.filter(p => p.id !== purchase.id);
+    return otherReports.length === 0 && otherPurchases.length === 0;
+  }
+
+  // Price shown on the site = EXPECTED_PRICE_CENTS/EXPECTED_CURRENCY. Checkout
+  // refuses to start unless Stripe's live price for STRIPE_PRICE_ID matches it
+  // exactly (amount, currency, one-time, active). So what customers see is what
+  // they're charged, or no charge happens at all.
   let priceCache = { at: 0, value: null };
-  async function currentPrice() {
-    if (priceCache.value && Date.now() - priceCache.at < 10 * 60 * 1000) return priceCache.value;
-    let value = { cents: config.PRICE_FALLBACK_CENTS, currency: 'aud', source: 'fallback' };
+  async function livePrice({ fresh = false } = {}) {
+    if (!fresh && priceCache.value && Date.now() - priceCache.at < 10 * 60 * 1000) return priceCache.value;
+    let value = { cents: null, currency: null, active: false, oneTime: false, source: 'unavailable' };
     try {
       if (stripe && config.STRIPE_PRICE_ID && stripe.prices?.retrieve) {
         const pr = await stripe.prices.retrieve(config.STRIPE_PRICE_ID);
-        if (pr && Number.isFinite(pr.unit_amount)) value = { cents: pr.unit_amount, currency: pr.currency || 'aud', source: 'stripe' };
+        value = { cents: pr.unit_amount, currency: String(pr.currency || '').toLowerCase(), active: pr.active !== false, oneTime: !pr.type || pr.type === 'one_time', source: 'stripe' };
       }
-    } catch (err) { log.warn('[Price] Stripe price lookup failed, using fallback:', err.message); }
+    } catch (err) { log.warn('[Price] Stripe price lookup failed:', err.message); }
+    value.matchesDisplayed = value.source === 'stripe' && value.cents === config.EXPECTED_PRICE_CENTS
+      && value.currency === config.EXPECTED_CURRENCY && value.active && value.oneTime;
     priceCache = { at: Date.now(), value };
     return value;
   }
+  const displayedPrice = () => ({ cents: config.EXPECTED_PRICE_CENTS, currency: config.EXPECTED_CURRENCY });
+  async function currentPrice() { return displayedPrice(); }
+
   const requireDb = (res) => {
     if (db) return true;
     fail(res, 503, "We can't load accounts right now. Nothing has been charged - please try again shortly.");
@@ -204,8 +283,16 @@ export function createApp(overrides = {}) {
     return okHost ? `${proto}://${host}` : config.APP_URL;
   }
 
+  const emailAllowed = (to) => {
+    if (!emailSafeMode) return true;
+    const t = String(to || '').toLowerCase();
+    return allowlist.some(a => (a.startsWith('@') ? t.endsWith(a) : t === a));
+  };
+
   async function sendEmail(kind, to, built) {
     if (!resend) { log.log?.(`[Email] Resend not configured - skipped ${kind} to ${to}`); return false; }
+    if (!emailAllowed(to)) { log.warn(`[Email] ${isolation}: ${kind} to a non-allowlisted address suppressed`); return false; }
+    if (emailSafeMode) built = { ...built, subject: '[STAGING] ' + built.subject };
     try {
       const result = await resend.emails.send({ from: config.RESEND_FROM, to, ...built });
       if (result?.error) { log.error(`[Email] ${kind} send failed:`, JSON.stringify(result.error)); return false; }
@@ -218,7 +305,7 @@ export function createApp(overrides = {}) {
   }
 
   async function addToAudience(email) {
-    if (!resend || !config.RESEND_AUDIENCE_ID) return;
+    if (!resend || !config.RESEND_AUDIENCE_ID || emailSafeMode) return; // never touch the real list from staging
     try {
       await resend.contacts.create({ audienceId: config.RESEND_AUDIENCE_ID, email, unsubscribed: false });
       log.log?.('[Audience] Added consented contact');
@@ -467,6 +554,12 @@ ${groupKeys.map(k => '  ' + sectionMap[k]).join(',\n')}
         if (ent.suspended) return fail(res, 403, 'This account is paused. Email farzana@noturregularhr.com.');
       }
 
+      const lp = await livePrice({ fresh: true });
+      if (!lp.matchesDisplayed) {
+        log.error('[Price] MISMATCH: Stripe price', JSON.stringify(lp), 'vs displayed', JSON.stringify(displayedPrice()), '- checkout blocked');
+        return fail(res, 503, "Checkout is paused while we update pricing. Nothing has been charged - please try again shortly.");
+      }
+
       let discounts;
       if (promoCode && String(promoCode).trim()) {
         const codes = await stripe.promotionCodes.list({ code: String(promoCode).trim().toUpperCase(), active: true, limit: 1 });
@@ -502,8 +595,8 @@ ${groupKeys.map(k => '  ' + sectionMap[k]).join(',\n')}
     try {
       const r = await recordPurchase(sessionId);
       if (!r.ok) return res.json({ paid: false });
-      // Completing checkout proves control of the email: sign them in
-      setCustomerSession(res, r.email);
+      const signedIn = await canSignInFromCheckout(r.email, r.purchase).catch(() => false);
+      if (signedIn) setCustomerSession(res, r.email);
       res.json({
         paid: true,
         kind: r.resultId ? 'unlock' : 'credit',
@@ -513,6 +606,7 @@ ${groupKeys.map(k => '  ' + sectionMap[k]).join(',\n')}
         unlimited: isUnlimited(r.purchase),
         generationExpiresAt: r.purchase.generation_expires_at,
         creditsLeft: creditsLeft(r.purchase),
+        signedIn,
       });
     } catch (err) {
       log.error('[Payment] verify failed:', err.message);
@@ -581,8 +675,15 @@ ${groupKeys.map(k => '  ' + sectionMap[k]).join(',\n')}
     const email = normaliseEmail(req.body?.email);
     if (!isValidEmail(email)) return fail(res, 400, "That doesn't look like an email address.");
     if (!(await limited(req, res, [...ipRules(req, 'verifycode', 20, 60), { bucket: `verifycode:email:${email}`, windowSeconds: 900, limit: 5 }]))) return;
-    if (!config.SESSION_SECRET || !verifyEmailCode(email, req.body?.code, config.SESSION_SECRET)) {
-      return fail(res, 400, "That code didn't match. Check the latest email and try again.");
+    let check;
+    try { check = config.SESSION_SECRET ? await checkLoginCode(email, req.body?.code) : { ok: false, reason: 'none' }; }
+    catch (err) { log.error('[Auth] verify failed:', err.message); return fail(res, 503, 'Please try again in a minute.'); }
+    if (!check.ok) {
+      const msg = check.reason === 'expired' || check.reason === 'used' || check.reason === 'none'
+        ? 'That code has expired or was already used. Tap "send a new code".'
+        : check.reason === 'attempts' ? 'Too many tries for that code. Tap "send a new code".'
+        : "That code didn't match. Check the latest email and try again.";
+      return fail(res, 400, msg, { reason: check.reason });
     }
     setCustomerSession(res, email);
     res.json({ ok: true, email });
@@ -615,10 +716,14 @@ ${groupKeys.map(k => '  ' + sectionMap[k]).join(',\n')}
           roastsUsed: p.analyses_used || 0,
           suspended: !!p.suspended_at,
         } : null,
-        reports: rows.filter(r => r.status === 'complete' || r.status == null).slice(0, 50).map(r => ({
-          resultId: r.result_id, date: r.date, jobTitle: r.job_title, score: r.overall_score ?? null,
-          isPaid: reportIsPaidActive(r, now()), accessExpiresAt: r.access_expires_at,
-        })),
+        // Score changes only between comparable roasts: same person, same
+        // target role, revised version of the same resume.
+        reports: annotateComparisons(rows.filter(r => r.status === 'complete' || r.status == null).slice(0, 50).reverse())
+          .reverse().map(r => ({
+            resultId: r.result_id, date: r.date, jobTitle: r.job_title, score: r.overall_score ?? null,
+            comparison: r.comparison, scoreChange: r.delta, comparedTo: r.comparedTo,
+            isPaid: reportIsPaidActive(r, now()), accessExpiresAt: r.access_expires_at,
+          })),
       });
     } catch (err) {
       log.error('[Me] failed:', err.message);
@@ -789,6 +894,8 @@ ${groupKeys.map(k => '  ' + sectionMap[k]).join(',\n')}
         purchase_id: purchase ? purchase.id : null,
         doc_fingerprint: resumeOwnerFingerprint(documentText, config.SESSION_SECRET || 'dev'),
         ip_hash: keyedHash(ipPrefix(ip), config.SESSION_SECRET || 'dev', 'ip'),
+        role_key: roleKey(b.jobTitle),
+        doc_simhash: simhash(documentText, config.SESSION_SECRET || 'dev'),
       });
     } catch (err) {
       await refund();
@@ -954,16 +1061,19 @@ Return exactly this JSON (no markdown, no extra text):
   });
 
   // ── Scheduled retention job (Vercel Cron) ─────────────────────────────────
-  // Deletes expired resume PDFs (existing behaviour). Clears stored report
-  // content past its retention window ONLY when RETENTION_ENABLED=true;
-  // otherwise reports what it would clear (dry run).
+  // Nothing is deleted unless the owner turns it on:
+  //   RETENTION_ENABLED=true          clears report content past its window
+  //   RESUME_PDF_DELETION_ENABLED=true deletes expired legacy resume PDFs
+  // Otherwise it only reports what it would do (dry run).
   app.get('/api/cron/retention', async (req, res) => {
     const auth = String(req.headers.authorization || '');
     if (!config.CRON_SECRET || !safeEqual(auth, `Bearer ${config.CRON_SECRET}`)) return res.sendStatus(401);
     if (!requireDb(res)) return;
-    const out = { dryRun: !config.RETENTION_ENABLED };
+    const out = { dryRun: !config.RETENTION_ENABLED, resumePdfDeletion: config.RESUME_PDF_DELETION_ENABLED };
     try {
-      out.resumePdfsDeleted = await db.deleteExpiredResumes();
+      // Legacy resume PDFs are kept until the owner enables deletion: they are
+      // the source for restoring missing deliverables for past customers.
+      out.resumePdfsDeleted = config.RESUME_PDF_DELETION_ENABLED ? await db.deleteExpiredResumes() : 0;
       const t = now().getTime();
       const due = await db.listResultsForRetention({
         freeBefore: new Date(t - config.FREE_RESULTS_RETENTION_DAYS * DAY_MS).toISOString(),
@@ -1143,8 +1253,8 @@ Return exactly this JSON (no markdown, no extra text):
   // Health/schema check for the release checklist (admin only)
   app.get('/api/admin/health', async (req, res) => {
     if (!requireAdmin(req, res)) return;
-    const price = await currentPrice();
-    const out = { stripe: !!stripe, anthropic: !!client, resend: !!resend, webhookSecret: !!config.STRIPE_WEBHOOK_SECRET, cronSecret: !!config.CRON_SECRET, priceId: !!config.STRIPE_PRICE_ID, sessionSecret: !!env('SESSION_SECRET'), plan: currentPlan.id, livePrice: price, db: db ? db.kind : null };
+    const price = await livePrice({ fresh: true });
+    const out = { stripe: !!stripe, anthropic: !!client, resend: !!resend, webhookSecret: !!config.STRIPE_WEBHOOK_SECRET, cronSecret: !!config.CRON_SECRET, priceId: !!config.STRIPE_PRICE_ID, sessionSecret: !!env('SESSION_SECRET'), plan: currentPlan.id, livePrice: price, displayedPrice: displayedPrice(), isolation, vercelEnv: config.VERCEL_ENV || 'none', stripeMode, supabaseHost: (config.SUPABASE_URL || '').replace(/^https?:\/\//, '').split('/')[0], emailSafeMode, emailAllowlist: allowlist.length, destructiveJobs: { resultsDeletion: config.RETENTION_ENABLED, resumePdfDeletion: config.RESUME_PDF_DELETION_ENABLED }, db: db ? db.kind : null };
     try { out.schema = db ? await db.schemaCheck() : false; } catch (err) { out.schema = false; out.schemaError = err.message.slice(0, 200); }
     res.json(out);
   });

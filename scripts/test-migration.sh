@@ -26,9 +26,20 @@ q "update purchases set suspended_at = now() where id = '$PID'" >/dev/null
 [ "$(q "select rmr_consume_credit('$PID')")" = f ] || { echo "FAIL: suspended still consumes"; exit 1; }
 q "update purchases set suspended_at = null, analyses_allowed = 1, analyses_used = 0 where id = '$PID'" >/dev/null
 [ "$(q "select rmr_consume_credit('$PID')")$(q "select rmr_consume_credit('$PID')")" = tf ] || { echo "FAIL: limited plan"; exit 1; }
+q "update purchases set analyses_allowed = null where legacy" >/dev/null
 RID=$(q "select result_id from analyses where email='free@x.com'")
 q "select rmr_add_cost('$RID','ai_cost_micros',150000)" >/dev/null; q "select rmr_add_cost('$RID','ai_cost_micros',50000)" >/dev/null
 [ "$(q "select ai_cost_micros from analyses where result_id='$RID'")" = 200000 ] || { echo "FAIL: add_cost"; exit 1; }
 psql -d $DB -qAt -c "select rmr_add_cost('$RID','email',1)" >/dev/null 2>&1 && { echo "FAIL: add_cost accepted arbitrary column"; exit 1; }
 [ "$(q "select allowed from rmr_rate_limit_hit('k',60,1)")$(q "select allowed from rmr_rate_limit_hit('k',60,1)")" = tf ] || { echo "FAIL: rate limit"; exit 1; }
-echo "migration OK (idempotent, legacy beta honoured, unlimited/limited/suspended credits, cost guard)"
+# Idempotency: simulate real use after release, then re-run the migration
+BEFORE=$(q "select generation_expires_at||'|'||analyses_used from purchases where legacy")
+q "update purchases set analyses_used = 7 where legacy" >/dev/null
+q "insert into analyses (email,date,is_paid,stripe_session_id) values ('newbuyer@x.com',now(),true,null)" >/dev/null  # a post-release paid row with no session
+sleep 1
+$P -f supabase/migrations/20261219_entitlements.sql 2>/dev/null
+[ "$(q "select count(*) from purchases")" = 1 ] || { echo "FAIL: rerun created purchases"; q "select email, stripe_session_id from purchases"; exit 1; }
+[ "$(q "select analyses_used from purchases where legacy")" = 7 ] || { echo "FAIL: rerun reset usage"; exit 1; }
+[ "$(q "select generation_expires_at||'' from purchases where legacy")" = "${BEFORE%|*}" ] || { echo "FAIL: rerun moved expiry"; exit 1; }
+[ "$(q "select count(*) from rmr_migrations")" = 1 ] || { echo "FAIL: marker"; exit 1; }
+echo "migration OK (idempotent, legacy beta honoured, unlimited/limited/suspended credits, cost guard, rerun-safe)"

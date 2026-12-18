@@ -76,7 +76,7 @@ export default function LeadCapture({ onUpgrade }) {
         Unlock everything for {price} →
       </button>
       <p className="lead-price-note">
-        One-time payment · No subscription · {plan.generationWindowDays} days unlimited roasts · each report online {plan.reportAccessDays} days, PDF yours to keep · beta offer, fair use applies
+        One-time payment · No subscription · {plan.generationWindowDays} days unlimited roasts · each report online {plan.reportAccessDays} days, PDF yours to keep · beta offer · fair use: up to {plan.paceLimits.perHour} roasts an hour and {plan.paceLimits.perDay} a day, one at a time
       </p>
     </motion.div>
   )

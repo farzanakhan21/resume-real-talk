@@ -2,7 +2,7 @@
 // Run: npm test
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startApp, signedWebhook, samplePdf } from './helpers.mjs';
+import { startApp, signedWebhook, samplePdf, SESSION_SECRET } from './helpers.mjs';
 import { PAID_ONLY_KEYS } from '../lib/redact.js';
 import { REQUIRED_SECTIONS } from '../lib/prompt.js';
 
@@ -155,7 +155,7 @@ describe('upgrade from a free roast (emailed link, another device)', () => {
 describe('beta: buy from the paywall, then unlimited roasts for 30 days', () => {
   let t, sessionId, cookie; before(async () => { t = await startApp(); }); after(() => t.close());
 
-  test('purchase via redirect only (no webhook) signs the buyer in and grants unlimited 30-day access', async () => {
+  test('purchase via redirect only (no webhook) grants unlimited 30-day access; sign-in still needs the emailed code', async () => {
     await t.analyze('sam@example.com');
     assert.deepEqual((await t.analyze('sam@example.com')).data, { paywalled: true });
     const c = await t.call('POST', '/api/create-checkout', { json: { email: 'sam@example.com' } });
@@ -168,13 +168,15 @@ describe('beta: buy from the paywall, then unlimited roasts for 30 days', () => 
     assert.equal(v.data.plan, 'beta-unlimited-30d');
     const days = (new Date(v.data.generationExpiresAt) - Date.now()) / 86400000;
     assert.ok(days > 29.9 && days <= 30.01, `30-day window, got ${days}`);
-    assert.ok(v.setCookie, 'checkout signs the buyer in');
-    cookie = v.setCookie;
+    // sam already had a free report under this email, so paying alone must NOT sign in
+    assert.equal(v.data.signedIn, false);
+    assert.equal(v.setCookie, null, 'no session from checkout when the email has history');
+    cookie = await t.signIn('sam@example.com');
     const p = t.db._purchases[0];
     assert.equal(p.entitlement_version, 'beta-unlimited-30d');
     assert.equal(p.analyses_allowed, null);
     assert.equal(p.plan_snapshot.generationWindowDays, 30);
-    assert.match(t.resend.sent.at(-1).subject, /unlimited roasts until/);
+    assert.ok(t.resend.sent.some(m => /unlimited roasts until/.test(m.subject)), 'confirmation email sent');
   });
 
   test('several full roasts in a row, each with every deliverable and its own 90-day expiry', async () => {
@@ -210,7 +212,7 @@ describe('beta: buy from the paywall, then unlimited roasts for 30 days', () => 
     assert.equal(wrong.status, 400);
     const forged = await t.analyze('sam@example.com', { cookie: cookie.replace(/.$/, c => (c === 'A' ? 'B' : 'A')) });
     assert.equal(forged.data.verifyEmail, true, 'tampered cookie rejected');
-    const otherCookie = await t.signIn('someone-else@example.com');
+    const otherCookie = t.sessionFor('someone-else@example.com');
     assert.equal((await t.analyze('sam@example.com', { cookie: otherCookie })).data.verifyEmail, true, "another person's session doesn't work");
   });
 
@@ -362,8 +364,12 @@ describe('analytics', () => {
     assert.equal(m.roastsPerPayingCustomer.average, 3);
     assert.equal(m.returningCustomersPct, 100);
     assert.equal(m.distinctTargetRoles.max, 2);
-    assert.equal(m.scoreChange.firstToLatestAverage, 18);
-    assert.equal(m.scoreChange.sameRoleAverage, 18);
+    // roast 2 was a different role, so only roast 1 -> roast 3 (same role, same resume) counts
+    assert.equal(m.scoreChange.perRevisionAverage, 18);
+    assert.equal(m.scoreChange.perCustomerTotalAverage, 18);
+    assert.equal(m.scoreChange.roastsNotComparable, 1);
+    const me = (await t.call('GET', '/api/me', { cookie: ck })).data.reports;
+    assert.deepEqual(me.map(r => [r.comparison, r.scoreChange]), [['comparable', 18], ['different_role', null], ['first', null]]);
     assert.ok(m.aiCostPerPayingCustomerUsd.average > 0);
     assert.equal(m.rewriteUsage.total, 1);
     assert.ok(m.hoursBetweenRoasts.samples === 2);
@@ -608,5 +614,130 @@ describe('admin and retention', () => {
     assert.equal((await t2.call('GET', `/api/results/${id}`)).status, 404);
     assert.equal((await t2.call('GET', `/api/results/${keep}`)).status, 200);
     await t2.close();
+  });
+});
+
+describe('release safeguards', () => {
+  test('1. paying with someone else\'s email does not give access to their account', async () => {
+    const t = await startApp();
+    try {
+      const victimReport = (await t.analyze('victim@example.com')).data.resultId;
+      const c = await t.call('POST', '/api/create-checkout', { json: { email: 'victim@example.com' } }); // attacker types victim's email
+      const sid = sessionIdFromUrl(c.data.url); t.stripe.complete(sid);
+      const v = await t.call('GET', `/api/verify-payment?session_id=${sid}`);
+      assert.equal(v.data.paid, true);
+      assert.equal(v.data.signedIn, false);
+      assert.equal(v.setCookie, null);
+      assert.equal((await t.call('GET', '/api/me')).data.signedIn, false);
+      const r = await t.analyze('victim@example.com');
+      assert.equal(r.data.verifyEmail, true, 'a code goes to the real owner instead');
+      assert.equal(t.resend.sent.at(-1).to, 'victim@example.com');
+      const res = await t.call('GET', `/api/results/${victimReport}`);
+      assert.equal(res.data.owner, null, 'no owner context without a session');
+    } finally { await t.close(); }
+  });
+
+  test('2. codes: random, expire, single use, 5 attempts, newest only', async () => {
+    const t = await startApp();
+    try {
+      const id = (await t.analyze('codes@example.com')).data.resultId;
+      const c = await t.call('POST', '/api/create-checkout', { json: { resultId: id } });
+      const sid = sessionIdFromUrl(c.data.url); t.stripe.complete(sid);
+      await t.call('GET', `/api/verify-payment?session_id=${sid}`);
+      const send = () => t.call('POST', '/api/auth/send-code', { json: { email: 'codes@example.com' } });
+      const verify = (code) => t.call('POST', '/api/auth/verify', { json: { email: 'codes@example.com', code } });
+
+      await send(); const first = t.lastCode('codes@example.com');
+      assert.ok(!t.db._authCodes.some(x => x.code_hash.includes(first)), 'stored hashed');
+      await send(); const second = t.lastCode('codes@example.com');
+      if (first !== second) assert.equal((await verify(first)).status, 400, 'older code no longer works');
+      assert.equal((await verify(second)).status, 200);
+      assert.equal((await verify(second)).data.reason, 'used', 'single use');
+
+      await send(); const third = t.lastCode('codes@example.com');
+      t.db._authCodes.at(-1).expires_at = new Date(Date.now() - 1000).toISOString();
+      assert.equal((await verify(third)).data.reason, 'expired');
+
+      // attempt limit: plant a known code (sending is itself limited to 3 per 15 min)
+      const { hashOneTimeCode } = await import('../lib/security.js');
+      await t.db.insertAuthCode({ email: 'codes@example.com', code_hash: hashOneTimeCode('codes@example.com', '424242', SESSION_SECRET), expires_at: new Date(Date.now() + 600000).toISOString() });
+      for (let i = 0; i < 5; i++) await verify('000000');
+      const after = await verify('424242');
+      assert.ok(after.status === 400 || after.status === 429, 'right code refused after 5 wrong tries');
+      assert.ok(t.db._authCodes.at(-1).used_at === null, 'never marked used');
+      assert.equal((await send()).status, 429, 'code requests are limited too (3 per 15 min)');
+    } finally { await t.close(); }
+  });
+
+  test('3/4. a preview without DEPLOY_ENV=staging is completely inert', async () => {
+    const t = await startApp({ config: { VERCEL_ENV: 'preview', DEPLOY_ENV: '' } });
+    try {
+      const calls = t.anthropic.calls.length;
+      assert.equal((await t.analyze('anyone@example.com')).status, 503);
+      assert.equal((await t.call('POST', '/api/create-checkout', { json: { email: 'a@b.com' } })).status, 503);
+      assert.equal((await t.call('POST', '/api/access-link', { json: { email: 'a@b.com' } })).status, 503);
+      assert.equal(t.anthropic.calls.length, calls);
+      assert.equal(t.resend.sent.length, 0);
+    } finally { await t.close(); }
+  });
+
+  test('3/4. staging preview: emails only to the allowlist, tagged, never to the marketing list; live Stripe key refused', async () => {
+    const t = await startApp({ config: { VERCEL_ENV: 'preview', DEPLOY_ENV: 'staging', EMAIL_ALLOWLIST: 'farzana@noturregularhr.com,@testers.example' } });
+    try {
+      await t.analyze('real.customer@gmail.com', { consent: true });
+      assert.equal(t.resend.sent.length, 0, 'customer address suppressed');
+      assert.equal(t.resend.audience.length, 0, 'marketing list untouched');
+      await t.analyze('farzana@noturregularhr.com');
+      await t.analyze('qa@testers.example');
+      assert.deepEqual(t.resend.sent.map(m => m.to), ['farzana@noturregularhr.com', 'qa@testers.example']);
+      assert.ok(t.resend.sent.every(m => m.subject.startsWith('[STAGING] ')));
+    } finally { await t.close(); }
+    const live = await startApp({ config: { VERCEL_ENV: 'preview', DEPLOY_ENV: 'staging', STRIPE_SECRET_KEY: 'sk_live_abc' } });
+    try {
+      const id = (await live.analyze('x@example.com')).data.resultId;
+      assert.equal((await live.call('POST', '/api/create-checkout', { json: { resultId: id } })).status, 503);
+    } finally { await live.close(); }
+  });
+
+  test('3/4. staging build refuses a database not labelled staging (e.g. production)', async () => {
+    const { createMemoryDb } = await import('../lib/db.js');
+    const prodLike = createMemoryDb(); prodLike._envLabel = null;
+    const t = await startApp({ db: prodLike, config: { VERCEL_ENV: 'preview', DEPLOY_ENV: 'staging' } });
+    try {
+      assert.equal((await t.analyze('a@example.com')).status, 503);
+      assert.equal(prodLike._analyses.length, 0, 'nothing written');
+    } finally { await t.close(); }
+  });
+
+  test('5. checkout refuses if the Stripe price differs from the displayed price', async () => {
+    const t = await startApp();
+    try {
+      t.stripe.prices.retrieve = async (id) => ({ id, unit_amount: 3999, currency: 'aud', active: true, type: 'one_time' });
+      const id = (await t.analyze('price@example.com')).data.resultId;
+      const r = await t.call('POST', '/api/create-checkout', { json: { resultId: id } });
+      assert.equal(r.status, 503);
+      assert.match(r.data.error, /paused while we update pricing/);
+      t.stripe.prices.retrieve = async (id) => ({ id, unit_amount: 2999, currency: 'usd', active: true, type: 'one_time' });
+      assert.equal((await t.call('POST', '/api/create-checkout', { json: { resultId: id } })).status, 503, 'currency must match too');
+      t.stripe.prices.retrieve = async (id) => ({ id, unit_amount: 2999, currency: 'aud', active: true, type: 'recurring' });
+      assert.equal((await t.call('POST', '/api/create-checkout', { json: { resultId: id } })).status, 503, 'must be one-time');
+      t.stripe.prices.retrieve = async (id) => ({ id, unit_amount: 2999, currency: 'aud', active: true, type: 'one_time' });
+      const ok = await t.call('POST', '/api/create-checkout', { json: { resultId: id } });
+      assert.equal(ok.status, 200);
+      assert.equal(t.stripe.sessions.get(sessionIdFromUrl(ok.data.url))._params.line_items[0].price, 'price_test', 'checks the same price it charges');
+      const plan = await t.call('GET', '/api/plan');
+      assert.deepEqual([plan.data.priceCents, plan.data.currency], [2999, 'aud']);
+    } finally { await t.close(); }
+  });
+
+  test('retention: nothing is deleted by default, including legacy resume PDFs', async () => {
+    const t = await startApp();
+    try {
+      let deleted = false; t.db.deleteExpiredResumes = async () => { deleted = true; return 5; };
+      const r = await t.call('GET', '/api/cron/retention', { headers: { authorization: 'Bearer cron-secret' } });
+      assert.equal(r.data.dryRun, true);
+      assert.equal(r.data.resumePdfsDeleted, 0);
+      assert.equal(deleted, false);
+    } finally { await t.close(); }
   });
 });

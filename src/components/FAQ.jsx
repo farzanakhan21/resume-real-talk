@@ -8,7 +8,7 @@ const GENERAL = [
   },
   {
     q: 'Is my resume safe?',
-    a: "We read the text of your resume to write your report, then throw the file away - we don't keep your resume. Your report is stored so you can open it from your unique link, and deleted when its time is up (90 days for free roasts, or when online access ends for paid reports). We never sell your data. The full details, including which services process it, are in our Privacy Policy. To have your data deleted sooner, email farzana@noturregularhr.com.",
+    a: "We read the text of your resume to write your report, then throw the file away - we don't keep your resume. Your report is stored so you can open it from your unique link, and deleted when its time is up (30 days for free roasts, 90 days for each paid report). We never sell your data. The full details, including which services process it, are in our Privacy Policy. To have your data deleted sooner, email farzana@noturregularhr.com.",
   },
   {
     q: 'How accurate is the feedback?',
@@ -28,7 +28,7 @@ const GENERAL = [
   },
   {
     q: 'What does "unlimited roasts" mean?',
-    a: "During beta, one payment gets you 30 days of unlimited full roasts from the day you pay. Upload revised versions, test different target roles, watch your score move. No subscription, nothing renews. It's for your own career - please don't use it to roast other people's resumes. To keep things fast and fair, roasts run one at a time and at a steady pace (currently up to 5 an hour and 20 a day). There's no cap on the total.",
+    a: "During beta, one payment gets you 30 days of unlimited full roasts from the day you pay. Upload revised versions, test different target roles, watch your score move. No subscription, nothing renews. It's for your own career - please don't use it to roast other people's resumes. To keep things fast and fair, roasts run one at a time and at a steady pace (up to 5 an hour and 10 a day). There's no cap on the total.",
   },
   {
     q: 'How long can I access my reports?',
@@ -47,7 +47,7 @@ const GENERAL = [
 const PRIVACY_LEGAL = [
   {
     q: 'Is my resume stored or shared?',
-    a: "We don't store your resume file. Its text is sent to our AI provider (Anthropic) to write your report. The report itself is stored in our database so you can open it from your unique link, then deleted after 90 days (free roasts) or when online access ends (paid reports). We use a small number of service providers to run the product - they're listed in our Privacy Policy. We never sell your data. To have it deleted sooner, email farzana@noturregularhr.com.",
+    a: "We don't store your resume file. Its text is sent to our AI provider (Anthropic) to write your report. The report itself is stored in our database so you can open it from your unique link, then deleted after 30 days (free roasts) or 90 days (each paid report). We use a small number of service providers to run the product - they're listed in our Privacy Policy. We never sell your data. To have it deleted sooner, email farzana@noturregularhr.com.",
   },
   {
     q: 'What data do you collect and what are my rights?',

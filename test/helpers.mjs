@@ -3,7 +3,7 @@ import Stripe from 'stripe';
 import PDFDocument from 'pdfkit';
 import { createApp } from '../server.js';
 import { createMemoryDb } from '../lib/db.js';
-import { emailCode } from '../lib/security.js';
+import { signCustomerSession } from '../lib/security.js';
 export const SESSION_SECRET = 'test-session-secret';
 
 export const WEBHOOK_SECRET = 'whsec_test_secret';
@@ -155,12 +155,16 @@ export async function startApp(opts = {}) {
     const setCookie = (res.headers.getSetCookie?.() || []).map(c => c.split(';')[0]).find(c => c.startsWith('rmr_auth=') && c.length > 10) || null;
     return { status: res.status, data, headers: res.headers, setCookie };
   };
-  // Sign a customer in the way a real one would: emailed 6-digit code
+  // Sign a customer in the way a real one would: request a code, read it from their inbox
+  const lastCode = (email) => resend.sent.filter(m => m.to === email && /is your roast my resume code/.test(m.subject)).at(-1)?.subject.split(' ')[0];
   const signIn = async (email) => {
-    const r = await call('POST', '/api/auth/verify', { json: { email, code: emailCode(email, SESSION_SECRET) } });
+    await call('POST', '/api/auth/send-code', { json: { email } });
+    const r = await call('POST', '/api/auth/verify', { json: { email, code: lastCode(email) } });
     if (r.status !== 200) throw new Error('signIn failed ' + JSON.stringify(r.data));
     return r.setCookie;
   };
+  // A valid session for someone else (e.g. another real customer)
+  const sessionFor = (email) => `rmr_auth=${signCustomerSession(email, SESSION_SECRET, 86400000)}`;
   const analyze = async (email, { pdf, ip, consent = false, fields = {}, cookie } = {}) => {
     const fd = new FormData();
     fd.append('resume', new Blob([pdf || await samplePdf(fields.resumeText)], { type: 'application/pdf' }), 'resume.pdf');
@@ -170,5 +174,5 @@ export async function startApp(opts = {}) {
     return call('POST', '/api/analyze', { form: fd, ip, cookie });
   };
   const close = () => new Promise(r => server.close(r));
-  return { app, db, anthropic, stripe, resend, base, call, analyze, signIn, close };
+  return { app, db, anthropic, stripe, resend, base, call, analyze, signIn, sessionFor, lastCode, close };
 }

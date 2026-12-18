@@ -73,6 +73,17 @@ customer data. So, before pushing:
    secret key + a test-mode price, a test webhook secret, CRON_SECRET.
 3. Push the branch, open the preview URL, and run the test script in section 6.
 
+## Backup and rollback (read before release day)
+**Backup** (2 minutes, release day, before the migration): Supabase -> SQL Editor -> paste
+`scripts/backup-before-release.sql` -> Run. The two numbers it prints must match. Also check
+Supabase -> Database -> Backups: if your plan shows daily backups, note the latest backup time.
+**Rollback, code** (seconds, no data change): Vercel -> project -> Deployments -> the previous
+production deployment (commit cd2058c) -> "..." -> Instant Rollback. The old code works with the
+migrated database (it ignores the new tables/columns), so this is the first and usually only step.
+**Rollback, database** (only with your approval): `scripts/rollback-release.sql` restores the
+pre-release customer table from the backup and keeps the post-release copy alongside it.
+**Stripe:** nothing to roll back - no Stripe settings change in this release.
+
 ## 4. Release (each step needs your go-ahead) - do it all on ONE day
 1. Vercel production env: add `CRON_SECRET` and `SESSION_SECRET` (two different long random
    strings - a password manager's generator is perfect). Decide `RETENTION_ENABLED`
@@ -119,9 +130,10 @@ Card `4242 4242 4242 4242`, any future date, any CVC.
 6. Stripe -> Webhooks (test mode) -> deliveries show 200.
 
 ## 7. Decisions waiting on you
-- **Retention:** `RETENTION_ENABLED=true` deletes stored report content after its window
-  (free 90 days, paid 90 days from generation). The privacy text promises this. Recommend enabling at release.
-- **Free retention length:** recommend 30 days instead of 90 (less data held). One env var + copy.
-- **Fair-use pace:** 5 roasts an hour / 20 a day for paid customers, stated in the Terms and FAQ.
+- **Retention (approved in principle, NOT enabled):** free 30 days, paid 90 days from generation.
+  `RETENTION_ENABLED` and `RESUME_PDF_DELETION_ENABLED` stay off until the existing-customer
+  investigation is done and missing deliverables are restored. Legacy resume PDFs are therefore
+  kept past 90 days; the privacy page says they're deleted by 31 March 2027 at the latest.
+- **Fair-use pace (decided):** 5 an hour / 10 a day, shown before purchase and in Terms/FAQ.
   Change the env vars AND the copy together.
 - **After beta:** add a new plan to `lib/plans.js`, set `CURRENT_PLAN`. Beta buyers keep their terms.

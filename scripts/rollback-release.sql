@@ -1,26 +1,27 @@
--- EMERGENCY ONLY, and only if Farzana approves. You normally do NOT need this:
--- rolling back the CODE in Vercel is enough, because the old code ignores the
--- new tables and columns. Use this only to undo the release's database changes.
--- Restores the customer rows to the pre-release backup. Everything as it stood
--- at rollback time is kept in analyses_after_release. The new columns stay on
--- analyses (the old code ignores them).
+-- DATABASE ROLLBACK - should not be needed. Prefer the application-only rollback
+-- (Vercel Instant Rollback): the old code works on the migrated database as-is.
+-- Use this only if one of the NEW tables itself causes a problem. Only with Farzana's approval.
+--
+-- It deletes NO data. Every report, purchase, entitlement, flag and code created
+-- after the migration is preserved:
+--   * analyses (all reports, old and new) is not touched at all
+--   * the new tables are MOVED into a separate "rmr_archive" schema, intact
+--   * only the new database functions are removed (they are code, recreated by the migration)
+-- To undo this rollback, run scripts/undo-rollback.sql (moves everything back).
 begin;
+create schema if not exists rmr_archive;
+revoke all on schema rmr_archive from public, anon, authenticated;
+do $$
+declare t text;
+begin
+  foreach t in array array['purchases','usage_flags','rmr_rate_limits','rmr_auth_codes','rmr_environment','rmr_migrations'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('alter table public.%I set schema rmr_archive', t);
+    end if;
+  end loop;
+end $$;
 drop function if exists rmr_rate_limit_hit(text, integer, integer), rmr_cleanup_rate_limits(), rmr_consume_credit(uuid),
   rmr_refund_credit(uuid), rmr_consume_rewrite(uuid, integer), rmr_refund_rewrite(uuid), rmr_add_cost(uuid, text, bigint), rmr_auth_attempt(uuid);
-drop table if exists purchases, usage_flags, rmr_rate_limits, rmr_auth_codes, rmr_environment, rmr_migrations;
--- keep a full copy of the table as it was at rollback time (nothing customers did is lost)
-drop table if exists analyses_after_release;
-create table analyses_after_release as table analyses;
-alter table analyses_after_release enable row level security;
--- reload the pre-release rows into the SAME table (keeps its ids, defaults, indexes and security)
-do $$
-declare cols text;
-begin
-  select string_agg(quote_ident(column_name), ', ' order by ordinal_position) into cols
-    from information_schema.columns where table_schema = 'public' and table_name = 'backup_20261219_analyses';
-  delete from analyses;
-  execute format('insert into analyses (%s) overriding system value select %s from backup_20261219_analyses', cols, cols);
-  perform setval(pg_get_serial_sequence('analyses', 'id'), greatest((select max(id) from analyses), 1));
-end $$;
-select (select count(*) from analyses) as restored_rows, (select count(*) from backup_20261219_analyses) as backup_rows;
+select (select count(*) from public.analyses)                    as reports_kept,
+       (select count(*) from rmr_archive.purchases)              as purchases_kept_in_archive;
 commit;

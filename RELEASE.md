@@ -20,8 +20,8 @@ Scope is frozen. Every step marked **[approval]** waits for Farzana's explicit y
 ### Awaiting your approval
 - Customer investigation exports (read-only, section 1).
 - Vercel production settings: `SESSION_SECRET`, staged deployments (section 3).
-- Production backup + migration + rollback rehearsal (section 4).
-- Push to master (section 5), go-live promotion (section 7), gap catch-up SQL (section 8).
+- Production backup + migration + rollback rehearsal (section 4) - separate approval just before.
+- Push to master (section 5) - separate approval. Promotion + go-live script (section 7) - separate approval.
 - Copy doc + legal review flags. Remediation actions per customer.
 
 ### Can only be verified on production (covered by the staged test in section 6)
@@ -37,7 +37,9 @@ Scope is frozen. Every step marked **[approval]** waits for Farzana's explicit y
 ## 1. Customer investigation (read-only, before release, before you travel)
 1. Supabase (production) -> SQL Editor -> paste query R1 below -> Run -> Download CSV ->
    save as `supabase-reports.csv`.
-2. Stripe (live) -> Payments -> All -> Export -> All time, all columns -> `stripe-payments.csv`.
+2. Stripe (live) -> Payments -> All -> Export -> date range from your first sale to today ->
+   Columns: **Custom**, tick ONLY: id, Created date (UTC), Amount, Amount Refunded, Currency,
+   Status, Customer Email -> `stripe-payments.csv`. No names, cards or addresses.
 3. Save both in one folder on your PC (not OneDrive). Claude reads them through the desktop link,
    runs `scripts/reconcile.mjs` and gives you the remediation list. No customer data in chat.
 ```sql
@@ -75,9 +77,9 @@ RESEND_AUDIENCE_ID (optional), ADMIN_PASSWORD. `RESUME_RETENTION_DAYS` is no lon
    Table Editor -> analyses -> Export to CSV: off-site copy, store privately.
 2. `scripts/backup-before-release.sql` -> two equal numbers.
 3. `scripts/verify-backup.sql` -> counts equal, `identical = true`.
-4. `supabase/migrations/20261219_entitlements.sql` -> runs in one transaction. Existing paying
-   customers get 30 days of unlimited roasts from now; their paid reports stay online 90+ days.
-5. `scripts/rehearse-rollback.sql` -> `restored_rows = backup_rows`, `rows_differing = 0`.
+4. `supabase/migrations/20261219_entitlements.sql` -> runs in one transaction. Creates each existing
+   paying customer's complimentary access; the 30-day clock is reset to start at go-live (section 7).
+5. `scripts/rehearse-rollback.sql` -> `true | true` (every report and purchase would be kept).
    It ends with ROLLBACK: nothing changes.
 The old live code keeps working normally on the migrated database (tested).
 
@@ -87,37 +89,46 @@ deployment with production settings. roast.noturregularhr.com still serves the o
 
 ## 6. Verify on the staged deployment (customers can't see it)
 Vercel -> resume-real-talk-v1 -> Deployments -> the new "Staged" one -> Visit (you're signed in to
-Vercel, which unlocks it). Use your own email. Claude can run checks alongside.
+Vercel, which unlocks it). Use your own email.
 1. `/api/admin/health` (log in at /admin first): stripe, anthropic, resend, webhookSecret,
    sessionSecret true; `vercelEnv: production`; `isolation: production`; `livePrice` 2999 aud
    from stripe and matching; destructiveJobs false/off.
-2. Free roast -> score and top issues only, email arrives.
+2. Free roast -> score and top issues only.
 3. Upgrade with a **100% promo code** -> full report, code email, PDF, rewrite studio.
-4. One **real $29.99 card payment** on your own card -> full report. Then refund it yourself in
-   Stripe (you keep the ~$0.82 Stripe fee as the cost of the test).
-5. Roast again (no charge), score history, "Find my reports", phone check.
-Expected quirks while staged: email links open the live domain (old code until promotion); Stripe's
-webhook still goes to the old code, which may send an extra old-style "paid" email. Harmless.
-If anything fails: don't promote. The live site is untouched. Fix or roll back the database (section 9).
+4. One **real $29.99 card payment** on your own card -> full report. Refund it yourself in Stripe
+   afterwards (the ~$0.82 Stripe fee is the cost of the test).
+5. Roast again (no charge), score history, phone check.
+**This is NOT full end-to-end verification.** While staged, Stripe's webhook and every email link
+still point to the old live app (which may send an extra old-style "paid" email - harmless).
+Those parts are verified live in section 7. If anything fails here: don't promote; the live site
+is untouched.
 
-## 7. Go live [approval]
-Deployments -> staged deployment -> ... -> **Promote to Production**. Then:
-- roast.noturregularhr.com/api/admin/health matches section 6.
-- Stripe -> Webhooks -> the endpoint -> resend the test purchase's event -> 200.
-- Turn auto-assign back ON (or leave it off and promote each release manually).
-
-## 8. Straight after go-live [approval]
-`scripts/post-release-catchup.sql`: gives the legacy beta benefit to anyone who paid on the old
-code between the migration and go-live. Usually returns no rows.
+## 7. Go live [separate approval]
+1. Deployments -> staged deployment -> ... -> **Promote to Production**.
+2. Supabase: `scripts/go-live.sql` -> starts existing customers' 30 days NOW (go-live), and covers
+   anyone who paid on the old code since the migration. Expected: both dates ~30 days from today.
+3. **Live verification on roast.noturregularhr.com** (release isn't done until this passes):
+   - `/api/admin/health` matches section 6.
+   - One purchase with a 100% promo code on your own email -> Stripe -> Webhooks -> that event
+     shows 200 from the new code; the paid email arrives and its link opens the new app; code email
+     works; "Find my reports" works.
+   - Stripe -> Webhooks -> resend the event from your section-6 card payment -> 200.
+   - One existing customer's legacy access shows in `/api/admin/metrics` (byPlan legacy).
+4. If any live check fails: application rollback (section 9), then decide.
+5. Turn auto-assign back ON (or leave it off and promote each release manually).
 
 ## 9. Rollback
-- **App (seconds, no data change):** Vercel -> Deployments -> the previous production deployment
-  (commit cd2058c) -> ... -> Instant Rollback. The old code works with the migrated database.
-  Note: purchases made on the new code keep their reports, but the old code doesn't know about
-  unlimited roasts.
-- **Database (only with approval, rarely needed):** `scripts/rollback-release.sql` reloads the
-  pre-release rows into the same table and removes the new tables. Everything as it stood at
-  rollback time is kept in `analyses_after_release`. Rehearsed in section 4.
+- **Application (preferred, seconds):** Vercel -> Deployments -> the previous production deployment
+  (commit cd2058c) -> ... -> Instant Rollback. The old code works on the migrated database.
+  No data is changed: every report, purchase and entitlement created after the migration stays in
+  the database and is used again when the new code is re-promoted. (While the old code runs,
+  customers can't use unlimited roasts; anyone who pays then is covered by re-running `go-live.sql`.)
+- **Database (should never be needed, only with approval):** `scripts/rollback-release.sql`
+  deletes no data: reports are untouched, the new tables move intact into an `rmr_archive` schema,
+  only the new functions are removed. `scripts/undo-rollback.sql` + re-running the migration puts
+  everything back without granting anyone a second 30 days. Rehearsed in section 4.
+- **The backup** is a last-resort source for repairing specific rows. It is never restored over
+  live data (that would lose what customers did after the migration).
 - **Stripe:** nothing to roll back. No Stripe settings change in this release.
 
 ## 10. After release

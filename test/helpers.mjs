@@ -3,6 +3,8 @@ import Stripe from 'stripe';
 import PDFDocument from 'pdfkit';
 import { createApp } from '../server.js';
 import { createMemoryDb } from '../lib/db.js';
+import { emailCode } from '../lib/security.js';
+export const SESSION_SECRET = 'test-session-secret';
 
 export const WEBHOOK_SECRET = 'whsec_test_secret';
 const realStripe = new Stripe('sk_test_dummy'); // only used for offline webhook signing
@@ -72,6 +74,7 @@ export function fakeStripe() {
   return {
     sessions,
     webhooks: realStripe.webhooks,
+    prices: { async retrieve(id) { return { id, unit_amount: 2999, currency: 'aud' }; } },
     promotionCodes: {
       async list({ code }) { return { data: code === 'FREE100' ? [{ id: 'promo_1', code: 'FREE100' }] : [] }; },
       async retrieve(id) { return { id, code: 'FREE100' }; },
@@ -130,33 +133,42 @@ export async function startApp(opts = {}) {
   const stripe = opts.stripe || fakeStripe();
   const resend = opts.resend || fakeResend();
   const app = createApp({
-    db, anthropic, stripe, resend, serveStatic: false, log: opts.verbose ? console : quietLog,
+    db, anthropic, stripe, resend, serveStatic: false, insecureCookies: true, log: opts.verbose ? console : quietLog,
     config: {
       IS_PRODUCTION: true, STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET, STRIPE_PRICE_ID: 'price_test', APP_URL: 'https://roast.noturregularhr.com',
-      ADMIN_PASSWORD: 'admin-pass', CRON_SECRET: 'cron-secret', RESEND_FROM: 'roast <hi@noturregularhr.com>',
+      ADMIN_PASSWORD: 'admin-pass', CRON_SECRET: 'cron-secret', RESEND_FROM: 'roast <hi@noturregularhr.com>', SESSION_SECRET,
       ...(opts.config || {}),
     },
   });
   const server = await new Promise(r => { const s = app.listen(0, () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   let ipCounter = 0;
-  const call = async (method, path, { json, form, headers = {}, ip } = {}) => {
+  const call = async (method, path, { json, form, headers = {}, ip, cookie } = {}) => {
     const h = { 'x-forwarded-for': ip || `10.0.0.${(ipCounter++ % 200) + 1}`, ...headers };
+    if (cookie) h.cookie = cookie;
     let body;
     if (json !== undefined) { body = JSON.stringify(json); h['Content-Type'] = 'application/json'; }
     if (form) body = form;
     const res = await fetch(base + path, { method, headers: h, body, redirect: 'manual' });
     const type = res.headers.get('content-type') || '';
     const data = type.includes('json') ? await res.json() : (type.includes('pdf') ? Buffer.from(await res.arrayBuffer()) : await res.text());
-    return { status: res.status, data, headers: res.headers };
+    const setCookie = (res.headers.getSetCookie?.() || []).map(c => c.split(';')[0]).find(c => c.startsWith('rmr_auth=') && c.length > 10) || null;
+    return { status: res.status, data, headers: res.headers, setCookie };
   };
-  const analyze = async (email, { pdf, ip, consent = false, fields = {} } = {}) => {
+  // Sign a customer in the way a real one would: emailed 6-digit code
+  const signIn = async (email) => {
+    const r = await call('POST', '/api/auth/verify', { json: { email, code: emailCode(email, SESSION_SECRET) } });
+    if (r.status !== 200) throw new Error('signIn failed ' + JSON.stringify(r.data));
+    return r.setCookie;
+  };
+  const analyze = async (email, { pdf, ip, consent = false, fields = {}, cookie } = {}) => {
     const fd = new FormData();
-    fd.append('resume', new Blob([pdf || await samplePdf()], { type: 'application/pdf' }), 'resume.pdf');
+    fd.append('resume', new Blob([pdf || await samplePdf(fields.resumeText)], { type: 'application/pdf' }), 'resume.pdf');
+    delete fields.resumeText;
     const f = { jobTitle: 'HR Manager', industry: 'Hospitality', company: 'Accor', roleCategory: 'people-hr', careerSituation: 'Employed, exploring', timeframe: '3-6 months', email, marketingConsent: String(consent), ...fields };
     for (const [k, v] of Object.entries(f)) fd.append(k, v);
-    return call('POST', '/api/analyze', { form: fd, ip });
+    return call('POST', '/api/analyze', { form: fd, ip, cookie });
   };
   const close = () => new Promise(r => server.close(r));
-  return { app, db, anthropic, stripe, resend, base, call, analyze, close };
+  return { app, db, anthropic, stripe, resend, base, call, analyze, signIn, close };
 }

@@ -14,6 +14,7 @@ import LinkedInRewrite from './LinkedInRewrite'
 import ThirtyDayPlan from './ThirtyDayPlan'
 import LeadCapture from './LeadCapture'
 import Disclaimer from '../Disclaimer'
+import YourRoasts from './YourRoasts'
 
 function SectionHeader({ num, title, amberAccent }) {
   return (
@@ -36,7 +37,7 @@ function SectionHeader({ num, title, amberAccent }) {
   )
 }
 
-export default function Results({ data, isPaid, resultId, accessExpiresAt, accessExpired, rewritesLeft, userEmail, onRewrite, onReset, onUpgrade, onFindReports }) {
+export default function Results({ data, isPaid, resultId, accessExpiresAt, accessExpired, rewritesLeft, owner, onRoastAgain, onOpenReport, userEmail, onRewrite, onReset, onUpgrade, onFindReports }) {
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const accessUntil = accessExpiresAt
     ? new Date(accessExpiresAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -77,16 +78,28 @@ export default function Results({ data, isPaid, resultId, accessExpiresAt, acces
               Download PDF report
             </a>
             <p className="pdf-hint">
-              The PDF is yours to keep.{accessUntil ? ` This page stays online until ${accessUntil}.` : ''}
+              The PDF is yours to keep.{accessUntil ? ` This report stays online until ${accessUntil}.` : ''}
             </p>
           </div>
         )}
+
+        {owner?.canRoast && (
+          <div className="ai-banner no-print" style={{ alignItems: 'center' }}>
+            <p className="ai-banner__text">
+              <span className="ai-banner__label">Beta access</span>
+              Unlimited full roasts until {new Date(owner.generationExpiresAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}. Made changes? Get roasted again.
+            </p>
+            <button className="btn btn--primary" style={{ whiteSpace: 'nowrap', fontSize: '0.85rem' }} onClick={onRoastAgain}>Roast another version →</button>
+          </div>
+        )}
+
+        {owner?.canRoast && <YourRoasts currentId={resultId} onOpen={onOpenReport} />}
 
         {accessExpired && (
           <div className="ai-banner no-print">
             <p className="ai-banner__text">
               <span className="ai-banner__label">Online access ended</span>
-              The full version of this report was available online for 90 days. Check your email for your PDF copy, or{' '}
+              The full version of this report was available online for 90 days after it was generated. Check your email for your PDF copy, or{' '}
               <button className="link-button" onClick={onFindReports}>email me my report links</button>.
             </p>
           </div>

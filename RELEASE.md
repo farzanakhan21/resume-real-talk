@@ -73,17 +73,31 @@ customer data. So, before pushing:
    secret key + a test-mode price, a test webhook secret, CRON_SECRET.
 3. Push the branch, open the preview URL, and run the test script in section 6.
 
-## 4. Release (each step needs your go-ahead)
-1. Supabase (production) SQL editor: run `supabase/migrations/20261219_entitlements.sql`.
-   It only adds tables/columns and backfills purchases for existing paying customers.
-   It is safe to run twice.
-2. Vercel production env: add `CRON_SECRET` (any long random string).
-   Decide `RETENTION_ENABLED` (see section 7) - the new privacy text assumes `true`.
+## 4. Release (each step needs your go-ahead) - do it all on ONE day
+1. Vercel production env: add `CRON_SECRET` and `SESSION_SECRET` (two different long random
+   strings - a password manager's generator is perfect). Decide `RETENTION_ENABLED`
+   (section 7) - the new privacy text assumes `true`.
+2. Supabase (production) SQL editor: run `supabase/migrations/20261219_entitlements.sql`
+   **on release day**. Existing customers' 30 days of unlimited roasts start the moment it runs.
+   It only adds tables/columns and backfills a purchase for each existing paying customer.
+   Safe to run twice.
 3. Merge `fix/paywall-access` into `master` -> Vercel deploys.
-4. Log in at `/admin`, open `/api/admin/health` -> every value should be `true`.
+4. Log in at `/admin`, open `/api/admin/health` -> every value should be `true`, `plan` should be
+   `beta-unlimited-30d`, and `livePrice` should show `cents: 2999, currency: aud, source: stripe`.
+   **That confirms the live Stripe price.** If it shows `source: fallback`, the price ID is wrong.
 5. Do one real purchase with a 100% promo code on your own email and check the report, PDF and email.
 
-## 5. After release: remediation (each action needs your approval)
+## 5. After release: monitoring the beta
+- `/api/admin/metrics?days=30`: roasts per paying customer, hours between roasts, % returning,
+  target roles tried, score change between versions (overall and same-role), AI cost per customer
+  (average, max), cost per free roast, rewrite usage, breakdown by plan.
+- `/api/admin/flags`: unusual usage for you to review (several people's resumes on one purchase,
+  many locations, high volume, high cost, daily spend). Nothing is blocked automatically.
+  `POST /api/admin/flags/<id>/review` marks one reviewed.
+- `POST /api/admin/purchases/<id>/suspend` pauses a customer's roasting (reports stay viewable).
+  Customer-affecting: your decision only. `/unsuspend` reverses it.
+
+## 5b. After release: remediation (each action needs your approval)
 - `/api/admin/remediation` (admin login) lists paid reports missing deliverables, unused credits,
   stuck/failed roasts and duplicate purchases. Read-only.
 - `POST /api/admin/remediate/<resultId>` fills missing sections from the stored resume PDF.
@@ -97,14 +111,17 @@ Card `4242 4242 4242 4242`, any future date, any CVC.
 2. Same email again -> paywall.
 3. Open the emailed link in a different browser/phone -> upgrade -> pay -> full report,
    LinkedIn rewrite, 30-day plan, 5 rewrites, PDF downloads, paid email has PDF + link.
-4. Paywall -> pay by email -> upload -> full report. Upload again -> paywall.
+4. Paywall -> pay by email -> upload -> full report. Upload again -> another full report
+   (unlimited). On the report: "Roast another version" and "Your roasts" score history.
+5b. Open a private window, roast with the same paid email -> you're asked for a 6-digit
+   code -> it arrives by email -> enter it -> full report. Wrong code is rejected.
 5. "Find my reports" in the footer -> links arrive.
 6. Stripe -> Webhooks (test mode) -> deliveries show 200.
 
 ## 7. Decisions waiting on you
 - **Retention:** `RETENTION_ENABLED=true` deletes stored report content after its window
-  (free 90 days, paid when access ends). The privacy text promises this. Recommend enabling at release.
-- **Free retention length:** recommend 30 days instead of 90 (less data held). One env var.
-- **Re-roasts with a purchase:** `PAID_RERUNS` (default 0). Recommend 1 - "fix it, re-upload,
-  see if it landed" is a strong selling point and costs roughly 15c.
-- **$79 strikethrough:** it's shown as a "was" price that was never charged.
+  (free 90 days, paid 90 days from generation). The privacy text promises this. Recommend enabling at release.
+- **Free retention length:** recommend 30 days instead of 90 (less data held). One env var + copy.
+- **Fair-use pace:** 5 roasts an hour / 20 a day for paid customers, stated in the Terms and FAQ.
+  Change the env vars AND the copy together.
+- **After beta:** add a new plan to `lib/plans.js`, set `CURRENT_PLAN`. Beta buyers keep their terms.

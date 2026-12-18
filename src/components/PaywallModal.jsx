@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { usePlan, priceLabel } from '../usePlan'
 
 export default function PaywallModal({ email, onClose, onUpgrade, loading, onFindReports }) {
+  const plan = usePlan()
+  const price = priceLabel(plan)
   const [promoCode, setPromoCode] = useState('')
   const [promoError, setPromoError] = useState('')
 
@@ -30,21 +33,18 @@ export default function PaywallModal({ email, onClose, onUpgrade, loading, onFin
         >
           <button className="modal__close" onClick={onClose}>✕</button>
           <div className="modal__badge">you've been roasted before</div>
-          <div className="modal__badge">beta pricing</div>
-          <h2>Once is free. Twice is <s>$79</s> $29.99.</h2>
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', fontFamily: 'var(--mono)' }}>
-            price increases as the product grows.
-          </p>
+          <div className="modal__badge">beta perk</div>
+          <h2>Get roasted. Make changes. Get roasted again.</h2>
           <p>
-            You've already had your free roast. Get a full roast of your resume - LinkedIn rewrite, 30-day visibility plan, rewrite suggestions and a PDF that's yours to keep.
+            You've had your free roast. Enjoy {plan.generationWindowDays} days of unlimited full resume roasts during beta. One payment. No subscription.
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '1.75rem' }}>
             {[
-              { icon: '📄', text: 'Full analysis report - online for 90 days, PDF yours to keep' },
-              { icon: '💼', text: 'LinkedIn profile rewrite - headline, about, experience' },
-              { icon: '📈', text: '30-day visibility sprint - week-by-week action plan' },
-              { icon: '🎯', text: '5 targeted rewrite suggestions with rewrite studio' },
+              { icon: '🔁', text: `Unlimited full roasts for ${plan.generationWindowDays} days - upload new versions, test different target roles` },
+              { icon: '📄', text: 'Every roast is the full report: rewrite suggestions, LinkedIn rewrite, 30-day plan' },
+              { icon: '📈', text: 'Watch your score move between versions' },
+              { icon: '🗂️', text: `Each report online for ${plan.reportAccessDays} days, PDF yours to keep` },
             ].map(({ icon, text }) => (
               <div key={text} style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
                 <span style={{ flexShrink: 0 }}>{icon}</span>
@@ -79,17 +79,17 @@ export default function PaywallModal({ email, onClose, onUpgrade, loading, onFin
               onClick={handlePay}
               disabled={loading}
             >
-              {loading ? 'Redirecting...' : 'Unlock for $29.99 AUD →'}
+              {loading ? 'Redirecting...' : `Unlock for ${price} →`}
             </button>
             <button className="btn btn--ghost" onClick={onClose} style={{ flexShrink: 0 }}>
               Not now
             </button>
           </div>
           <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', marginTop: '0.75rem', fontFamily: 'var(--mono)' }}>
-            One-time payment · Secure checkout via Stripe · Instant access
+            One-time payment · No subscription · Secure checkout via Stripe · Fair use applies
           </p>
           <p style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', marginTop: '0.35rem' }}>
-            Something not right with your report? Email farzana@noturregularhr.com and we'll fix it, re-run it or refund you.
+            Beta offer - it may change after beta, but what you buy stays yours. Something not right with your report? Email farzana@noturregularhr.com and we'll fix it, re-run it or refund you.
           </p>
           {onFindReports && (
             <p style={{ fontSize: '0.75rem', marginTop: '0.5rem' }}>

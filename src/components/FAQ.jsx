@@ -24,11 +24,19 @@ const GENERAL = [
   },
   {
     q: "What's the difference between free and paid?",
-    a: "The free report shows your overall score, category scores and top issues - enough to know something's wrong. The paid report ($29.99 AUD) tells you exactly why and gives you the full plan to fix it - detailed recommendations, rewrite suggestions, LinkedIn profile rewrite, networking strategy, 30-day action plan and a PDF download. Your full report stays online for 90 days and the PDF is yours to keep.",
+    a: "The free report shows your overall score, category scores and top issues - enough to know something's wrong. Paid access tells you exactly why and gives you the full plan to fix it - detailed recommendations, rewrite suggestions, LinkedIn profile rewrite, networking strategy, 30-day action plan and a PDF download. During beta, one payment gets you 30 days of unlimited full roasts, so you can make changes and get roasted again.",
   },
   {
-    q: 'How long can I access my full report?',
-    a: "Your full report stays online for 90 days from the day you pay - open it on any device from the link we email you, or use 'Find my reports'. The PDF is yours to keep forever. It's a one-time payment, no subscription, nothing renews.",
+    q: 'What does "unlimited roasts" mean?',
+    a: "During beta, one payment gets you 30 days of unlimited full roasts from the day you pay. Upload revised versions, test different target roles, watch your score move. No subscription, nothing renews. It's for your own career - please don't use it to roast other people's resumes. To keep things fast and fair, roasts run one at a time and at a steady pace (currently up to 5 an hour and 20 a day). There's no cap on the total.",
+  },
+  {
+    q: 'How long can I access my reports?',
+    a: "Each full report stays online for 90 days from when it was generated - open it on any device from the link we email you, or use 'Find my reports'. The PDF is yours to keep forever.",
+  },
+  {
+    q: 'Is unlimited roasting permanent?',
+    a: "It's a beta perk. We might change the offer after beta, but never for what you've already bought - if you buy during beta, you get your full 30 days.",
   },
   {
     q: "What's coming next?",

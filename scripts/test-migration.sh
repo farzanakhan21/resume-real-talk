@@ -19,6 +19,16 @@ q() { psql -d $DB -qAt -c "$1"; }
 [ "$(q "select count(*) from purchases")" = 1 ] || { echo "FAIL: expected 1 legacy purchase"; exit 1; }
 [ "$(q "select count(*) from analyses where is_paid and access_expires_at > now() + interval '89 days'")" = 2 ] || { echo "FAIL: legacy access"; exit 1; }
 PID=$(q "select id from purchases limit 1")
-[ "$(q "select rmr_consume_credit('$PID')")" = t ] && [ "$(q "select rmr_consume_credit('$PID')")" = f ] || { echo "FAIL: credit"; exit 1; }
+[ "$(q "select entitlement_version||'|'||coalesce(analyses_allowed::text,'unlimited')||'|'||(generation_expires_at > now() + interval '29 days')::text from purchases")" = "legacy-beta-2026-12|unlimited|true" ] || { echo "FAIL: legacy beta terms"; q "select * from purchases"; exit 1; }
+[ "$(q "select count(*) from analyses where purchase_id = '$PID'")" = 2 ] || { echo "FAIL: legacy reports linked"; exit 1; }
+for i in 1 2 3; do [ "$(q "select rmr_consume_credit('$PID')")" = t ] || { echo "FAIL: unlimited consume"; exit 1; }; done
+q "update purchases set suspended_at = now() where id = '$PID'" >/dev/null
+[ "$(q "select rmr_consume_credit('$PID')")" = f ] || { echo "FAIL: suspended still consumes"; exit 1; }
+q "update purchases set suspended_at = null, analyses_allowed = 1, analyses_used = 0 where id = '$PID'" >/dev/null
+[ "$(q "select rmr_consume_credit('$PID')")$(q "select rmr_consume_credit('$PID')")" = tf ] || { echo "FAIL: limited plan"; exit 1; }
+RID=$(q "select result_id from analyses where email='free@x.com'")
+q "select rmr_add_cost('$RID','ai_cost_micros',150000)" >/dev/null; q "select rmr_add_cost('$RID','ai_cost_micros',50000)" >/dev/null
+[ "$(q "select ai_cost_micros from analyses where result_id='$RID'")" = 200000 ] || { echo "FAIL: add_cost"; exit 1; }
+psql -d $DB -qAt -c "select rmr_add_cost('$RID','email',1)" >/dev/null 2>&1 && { echo "FAIL: add_cost accepted arbitrary column"; exit 1; }
 [ "$(q "select allowed from rmr_rate_limit_hit('k',60,1)")$(q "select allowed from rmr_rate_limit_hit('k',60,1)")" = tf ] || { echo "FAIL: rate limit"; exit 1; }
-echo "migration OK (idempotent, legacy honoured, functions atomic)"
+echo "migration OK (idempotent, legacy beta honoured, unlimited/limited/suspended credits, cost guard)"

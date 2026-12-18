@@ -41,7 +41,7 @@ export default function TermsPage({ onNavigate }) {
             <p>How we collect, use, store and delete your personal information is set out in our <a href="/privacy">Privacy Policy</a>. In short:</p>
             <ul>
               <li>Your resume text is used only to generate your analysis. We do not keep the resume file</li>
-              <li>Free reports are stored for 90 days. Paid reports are stored while online access lasts (90 days from purchase)</li>
+              <li>Free reports are stored for 90 days. Paid reports are stored for 90 days from when they are generated</li>
               <li>Your email address is used to deliver your results and anything about your purchase. Marketing emails are only sent if you opt in</li>
               <li>We never sell your data</li>
             </ul>
@@ -53,11 +53,14 @@ export default function TermsPage({ onNavigate }) {
           <div className="lp-terms__section">
             <h2>5. Payment, Access and Refunds</h2>
             <ul>
-              <li>All payments are processed securely via Stripe. It is a one-time payment, not a subscription</li>
-              <li>A purchase unlocks the full report for the resume you submitted. The full report is available online for 90 days from the date of payment, and the PDF is yours to keep</li>
-              <li>If you buy before submitting your resume, your purchase includes one full analysis, to be used within 90 days</li>
-              <li>If an analysis fails to generate, it does not use up your purchase</li>
-              <li>Beta pricing may change for future purchases. Changes never affect what you have already bought</li>
+              <li>All payments are processed securely via Stripe. It is a one-time payment, not a subscription, and nothing renews</li>
+              <li><strong>Beta offer:</strong> a purchase gives you unlimited full roasts for 30 days from the date of payment, for the email address used at checkout. Buying from a report also unlocks that report</li>
+              <li>Each full report stays available online for 90 days from when it is generated (or unlocked). Downloaded PDFs are yours to keep</li>
+              <li>Unlimited means no cap on the total number of roasts in your 30 days. It is for your own personal career development. Using it to analyse other people's resumes, sharing your access, or automated or bulk use is not permitted</li>
+              <li>To keep the service fast and fair, roasts run one at a time and at a steady pace (currently up to 5 per hour and 20 per day). Rewrite studio allows 15 rewrites per report. We may pause access while we look into clearly unusual activity, and will contact you if we do</li>
+              <li>On a new device we may email you a 6-digit code to confirm it is you before running a paid roast</li>
+              <li>If an analysis fails to generate, it does not count</li>
+              <li>The beta offer and pricing may change for future purchases. Changes never reduce what you have already bought</li>
               <li>If your report does not arrive, is missing sections, or is not as described, contact <a href="mailto:farzana@noturregularhr.com">farzana@noturregularhr.com</a> and we will fix it, re-run it or refund you</li>
               <li>Nothing in these terms excludes, restricts or modifies any right or remedy you have under the Australian Consumer Law</li>
             </ul>

@@ -31,7 +31,8 @@ export default function PrivacyPage({ onNavigate }) {
               <li><strong>Your resume</strong> - we read the text from your PDF to write your report. We do not keep the file</li>
               <li><strong>Your report</strong> - the analysis we generate, which can quote parts of your resume</li>
               <li><strong>Payment details</strong> - handled by Stripe. We see the amount, date and any promo code, never your card number</li>
-              <li><strong>Usage data</strong> - Google Analytics records how the site is used (pages viewed, device, approximate location)</li>
+              <li><strong>Usage data</strong> - Google Analytics records how the site is used (pages viewed, device, approximate location). We never send your resume, report, scores or target role to Google Analytics</li>
+              <li><strong>Usage records</strong> - for each roast: the date, target role, score, AI processing cost, a scrambled code of your network address, and a scrambled code made from the top of your resume (normally your name). The codes can't be turned back into your address or name. We use them to spot shared accounts and bulk use, and to understand how people use the beta (for example, how scores change between versions)</li>
             </ul>
           </div>
 
@@ -40,7 +41,8 @@ export default function PrivacyPage({ onNavigate }) {
             <ul>
               <li>To write and deliver your report, and to let you open it again from your unique link</li>
               <li>To enforce one free roast per email address and to give paying customers what they bought</li>
-              <li>To prevent abuse (we rate-limit by IP address)</li>
+              <li>To prevent abuse and keep the beta fair (rate limits by IP address, and the usage records above). Unusual patterns are reviewed by a person, never decided automatically</li>
+              <li>To confirm it's you before a paid roast on a new device (we email a one-time code)</li>
               <li>To send marketing emails, <strong>only if you tick the opt-in box</strong>. You can unsubscribe from any marketing email</li>
             </ul>
             <p>We never sell your data, and we don't use it for advertising.</p>
@@ -64,7 +66,8 @@ export default function PrivacyPage({ onNavigate }) {
             <ul>
               <li><strong>Resume file</strong> - not kept. (Resumes uploaded before December 2026 were stored for up to 90 days and are deleted automatically when that period ends.)</li>
               <li><strong>Free reports</strong> - deleted 90 days after your roast</li>
-              <li><strong>Paid reports</strong> - online for 90 days from purchase, then deleted. Your PDF copy is yours to keep</li>
+              <li><strong>Paid reports</strong> - online for 90 days from when each one is generated, then deleted. Your PDF copy is yours to keep</li>
+              <li><strong>Usage records and purchase details</strong> - kept for as long as needed to run and account for the service, then deleted or anonymised. You can ask us to delete them sooner unless the law requires us to keep payment records</li>
               <li><strong>Email address and basic record</strong> (date, target role, industry, whether you paid) - kept so the free roast can't be reused and so we have a record of purchases, until you ask us to delete it. We may need to keep payment records for longer where the law requires it</li>
             </ul>
           </div>

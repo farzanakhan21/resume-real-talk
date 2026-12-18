@@ -118,6 +118,16 @@ describe('upgrade from a free roast (emailed link, another device)', () => {
     assert.equal(r.data.slice(0, 5).toString(), '%PDF-');
   });
 
+  test('an active beta customer can unlock their older free report without paying again', async () => {
+    const older = t.db._analyses.find(a => a.email === 'amaya@example.com');
+    const otherFree = { ...older, id: 999, result_id: '11111111-2222-4333-8444-555555555555', is_paid: false, access_expires_at: null, purchase_id: null, stripe_session_id: null, date: new Date(Date.now() - 86400000).toISOString() };
+    t.db._analyses.push(otherFree);
+    const r = await t.call('POST', '/api/create-checkout', { json: { resultId: otherFree.result_id } });
+    assert.deepEqual(r.data, { alreadyPaid: true, resultId: otherFree.result_id });
+    assert.equal((await t.call('GET', `/api/results/${otherFree.result_id}`)).data.isPaid, true);
+    assert.equal(t.db._purchases.length, 1, 'no new charge');
+  });
+
   test('buying again for an already-paid report is blocked', async () => {
     const r = await t.call('POST', '/api/create-checkout', { json: { resultId } });
     assert.deepEqual(r.data, { alreadyPaid: true, resultId });
@@ -142,42 +152,232 @@ describe('upgrade from a free roast (emailed link, another device)', () => {
   });
 });
 
-describe('purchase before roasting (paywall path)', () => {
-  let t, sessionId; before(async () => { t = await startApp(); }); after(() => t.close());
+describe('beta: buy from the paywall, then unlimited roasts for 30 days', () => {
+  let t, sessionId, cookie; before(async () => { t = await startApp(); }); after(() => t.close());
 
-  test('credit purchase via redirect only (no webhook) gives one full roast', async () => {
+  test('purchase via redirect only (no webhook) signs the buyer in and grants unlimited 30-day access', async () => {
     await t.analyze('sam@example.com');
     assert.deepEqual((await t.analyze('sam@example.com')).data, { paywalled: true });
     const c = await t.call('POST', '/api/create-checkout', { json: { email: 'sam@example.com' } });
     sessionId = sessionIdFromUrl(c.data.url);
-    assert.equal(t.stripe.sessions.get(sessionId).metadata.kind, 'credit');
+    assert.equal(t.stripe.sessions.get(sessionId).metadata.plan, 'beta-unlimited-30d');
     t.stripe.complete(sessionId);
     const v = await t.call('GET', `/api/verify-payment?session_id=${sessionId}`);
     assert.equal(v.data.paid, true);
-    assert.equal(v.data.kind, 'credit');
-    assert.equal(v.data.creditsLeft, 1);
-    assert.match(t.resend.sent.at(-1).subject, /upload your resume/);
+    assert.equal(v.data.unlimited, true);
+    assert.equal(v.data.plan, 'beta-unlimited-30d');
+    const days = (new Date(v.data.generationExpiresAt) - Date.now()) / 86400000;
+    assert.ok(days > 29.9 && days <= 30.01, `30-day window, got ${days}`);
+    assert.ok(v.setCookie, 'checkout signs the buyer in');
+    cookie = v.setCookie;
+    const p = t.db._purchases[0];
+    assert.equal(p.entitlement_version, 'beta-unlimited-30d');
+    assert.equal(p.analyses_allowed, null);
+    assert.equal(p.plan_snapshot.generationWindowDays, 30);
+    assert.match(t.resend.sent.at(-1).subject, /unlimited roasts until/);
   });
 
-  test('failed generation does not use the credit; retry succeeds', async () => {
+  test('several full roasts in a row, each with every deliverable and its own 90-day expiry', async () => {
+    for (let i = 0; i < 3; i++) {
+      const r = await t.analyze('sam@example.com', { cookie, fields: { jobTitle: i === 2 ? 'Head of People' : 'HR Manager' } });
+      assert.equal(r.status, 200, JSON.stringify(r.data));
+      assert.equal(r.data.isPaid, true);
+      for (const k of REQUIRED_SECTIONS) assert.ok(r.data.data[k], `missing ${k}`);
+      const days = (new Date(r.data.accessExpiresAt) - Date.now()) / 86400000;
+      assert.ok(days > 89.9 && days <= 90.01);
+      assert.equal(r.data.owner.unlimited, true);
+    }
+    assert.equal(t.db._purchases[0].analyses_used, 3);
+    assert.ok(t.resend.sent.at(-1).html.includes('unlimited full roasts until'));
+  });
+
+  test('a failed roast does not count', async () => {
     t.anthropic.state.failAll = true;
-    const f = await t.analyze('sam@example.com');
+    const f = await t.analyze('sam@example.com', { cookie });
     assert.equal(f.status, 502);
-    assert.match(f.data.error, /hasn't been used/);
-    assert.equal(t.db._purchases[0].analyses_used, 0);
-    assert.equal(t.db._analyses.filter(a => a.status === 'failed').length, 1);
+    assert.match(f.data.error, /didn't count/);
     t.anthropic.state.failAll = false;
-    const ok = await t.analyze('sam@example.com');
-    assert.equal(ok.status, 200);
-    assert.equal(ok.data.isPaid, true);
-    for (const k of REQUIRED_SECTIONS) assert.ok(ok.data.data[k], `missing ${k}`);
-    assert.equal(t.db._purchases[0].analyses_used, 1);
-    assert.equal(t.db._purchases[0].result_id, ok.data.resultId, 'sale attributed to the report');
-    assert.ok(t.resend.sent.at(-1).attachments, 'paid email has PDF');
+    assert.equal(t.db._purchases[0].analyses_used, 3);
   });
 
-  test('credit is single-use', async () => {
-    assert.deepEqual((await t.analyze('sam@example.com')).data, { paywalled: true });
+  test('someone who only knows the email cannot use the access', async () => {
+    const before = t.resend.sent.length;
+    const r = await t.analyze('sam@example.com'); // no cookie
+    assert.deepEqual(r.data, { verifyEmail: true, email: 'sam@example.com' });
+    assert.match(t.resend.sent.at(-1).subject, /is your roast my resume code/, 'code goes to the owner inbox');
+    assert.equal(t.resend.sent.length, before + 1);
+    const wrong = await t.call('POST', '/api/auth/verify', { json: { email: 'sam@example.com', code: '000000' } });
+    assert.equal(wrong.status, 400);
+    const forged = await t.analyze('sam@example.com', { cookie: cookie.replace(/.$/, c => (c === 'A' ? 'B' : 'A')) });
+    assert.equal(forged.data.verifyEmail, true, 'tampered cookie rejected');
+    const otherCookie = await t.signIn('someone-else@example.com');
+    assert.equal((await t.analyze('sam@example.com', { cookie: otherCookie })).data.verifyEmail, true, "another person's session doesn't work");
+  });
+
+  test('the owner on a new device verifies with the emailed code, then roasts', async () => {
+    const fresh = await t.signIn('sam@example.com');
+    const r = await t.analyze('sam@example.com', { cookie: fresh });
+    assert.equal(r.status, 200);
+    assert.equal(r.data.isPaid, true);
+  });
+
+  test('code verification is rate limited (5 per 15 min)', async () => {
+    for (let i = 0; i < 5; i++) await t.call('POST', '/api/auth/verify', { json: { email: 'brute@example.com', code: '111111' } });
+    const r = await t.call('POST', '/api/auth/verify', { json: { email: 'brute@example.com', code: '111111' } });
+    assert.equal(r.status, 429);
+  });
+
+  test('account page lists roasts with scores and access dates, no report content', async () => {
+    const me = await t.call('GET', '/api/me', { cookie });
+    assert.equal(me.data.signedIn, true);
+    assert.equal(me.data.access.unlimited, true);
+    assert.equal(me.data.access.active, true);
+    assert.ok(me.data.reports.length >= 5);
+    assert.equal(me.data.reports[0].score, 52);
+    assert.deepEqual(leaks(me.data), []);
+    assert.equal((await t.call('GET', '/api/me')).data.signedIn, false);
+  });
+
+  test('after 30 days new roasts are paywalled but existing reports stay online for their 90 days', async () => {
+    const p = t.db._purchases[0];
+    p.generation_expires_at = new Date(Date.now() - 1000).toISOString();
+    assert.deepEqual((await t.analyze('sam@example.com', { cookie })).data, { paywalled: true });
+    const anyPaid = t.db._analyses.find(a => a.email === 'sam@example.com' && a.is_paid);
+    assert.equal((await t.call('GET', `/api/results/${anyPaid.result_id}`)).data.isPaid, true);
+  });
+});
+
+describe('fair use: pace limits, one at a time, flags, suspension', () => {
+  let t, cookie;
+  before(async () => {
+    t = await startApp({ config: { PAID_ROASTS_PER_HOUR: 3, FLAG_DISTINCT_PEOPLE: 3, FLAG_DISTINCT_NETWORKS_24H: 3 } });
+    const id = (await t.analyze('pat@example.com')).data.resultId;
+    const c = await t.call('POST', '/api/create-checkout', { json: { resultId: id } });
+    const sid = sessionIdFromUrl(c.data.url); t.stripe.complete(sid);
+    cookie = (await t.call('GET', `/api/verify-payment?session_id=${sid}`)).setCookie;
+  });
+  after(() => t.close());
+
+  test('one roast at a time', async () => {
+    t.db._analyses.push({ result_id: '00000000-0000-4000-8000-00000000abcd', email: 'pat@example.com', date: new Date().toISOString(), status: 'pending' });
+    const r = await t.analyze('pat@example.com', { cookie });
+    assert.equal(r.status, 409);
+    assert.match(r.data.error, /already got a roast cooking/);
+    t.db._analyses.pop();
+  });
+
+  test('different people on one purchase and many networks get flagged, not blocked', async () => {
+    const people = ['Alex Morgan', 'Bianca Rossi', 'Chen Wei'];
+    for (const [i, name] of people.entries()) {
+      const r = await t.analyze('pat@example.com', { cookie, ip: `198.51.${100 + i}.7`, fields: { resumeText: `${name}\nSenior Analyst at Example Co 2019-2025. Built dashboards, cut reporting time 40%, saved $300k.` } });
+      assert.equal(r.status, 200, JSON.stringify(r.data));
+    }
+    const kinds = t.db._flags.map(f => f.kind).sort();
+    assert.ok(kinds.includes('multiple_people'), kinds.join());
+    assert.ok(kinds.includes('many_locations'), kinds.join());
+    assert.equal(t.db._flags.find(f => f.kind === 'multiple_people').detail.distinctResumeOwners >= 3, true);
+    assert.ok(!JSON.stringify(t.db._flags).includes('Bianca'), 'flags hold no resume content');
+    assert.ok(!JSON.stringify(t.db._analyses.map(a => a.doc_fingerprint)).includes('bianca'));
+  });
+
+  test('pace limit (configurable, 3/hour here) with a clear message', async () => {
+    const r = await t.analyze('pat@example.com', { cookie });
+    assert.equal(r.status, 429);
+  });
+
+  test('admin review: flags listed, suspension pauses roasting but not report viewing', async () => {
+    const login = await fetch(`${t.base}/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'password=admin-pass', redirect: 'manual' });
+    const admin = login.headers.get('set-cookie').split(';')[0];
+    const flags = await t.call('GET', '/api/admin/flags', { cookie: admin });
+    assert.ok(flags.data.length >= 2);
+    const pid = t.db._purchases[0].id;
+    await t.call('POST', `/api/admin/purchases/${pid}/suspend`, { cookie: admin, json: { reason: 'review' } });
+    const blocked = await t.analyze('pat@example.com', { cookie, ip: '192.0.2.50' });
+    assert.equal(blocked.status, 403);
+    assert.match(blocked.data.error, /paused/);
+    const report = t.db._analyses.find(a => a.email === 'pat@example.com' && a.is_paid);
+    assert.equal((await t.call('GET', `/api/results/${report.result_id}`)).data.isPaid, true);
+    await t.call('POST', `/api/admin/purchases/${pid}/unsuspend`, { cookie: admin });
+    await t.call('POST', `/api/admin/flags/${flags.data[0].id}/review`, { cookie: admin, json: { note: 'family member' } });
+    assert.equal((await t.call('GET', '/api/admin/flags', { cookie: admin })).data.length, flags.data.length - 1);
+  });
+
+  test('free traffic cannot exhaust the paid daily cap', async () => {
+    const t2 = await startApp({ config: { AI_DAILY_FREE_CAP: 1 } });
+    try {
+    const id = (await t2.analyze('buyer@example.com')).data.resultId;
+    const c = await t2.call('POST', '/api/create-checkout', { json: { resultId: id } });
+    const sid = sessionIdFromUrl(c.data.url); t2.stripe.complete(sid);
+    const ck = (await t2.call('GET', `/api/verify-payment?session_id=${sid}`)).setCookie;
+    assert.equal((await t2.analyze('freeloader@example.com')).status, 429, 'free cap reached');
+    assert.equal((await t2.analyze('buyer@example.com', { cookie: ck })).status, 200, 'paid still works');
+    } finally { await t2.close(); }
+  });
+});
+
+describe('entitlement versions: changing the offer never changes existing purchases', () => {
+  test('beta purchase keeps unlimited after CURRENT_PLAN switches to single-report', async () => {
+    const t1 = await startApp();
+    const id = (await t1.analyze('early@example.com')).data.resultId;
+    const c = await t1.call('POST', '/api/create-checkout', { json: { resultId: id } });
+    const sid = sessionIdFromUrl(c.data.url); t1.stripe.complete(sid);
+    const ck = (await t1.call('GET', `/api/verify-payment?session_id=${sid}`)).setCookie;
+    await t1.close();
+
+    const t2 = await startApp({ db: t1.db, stripe: t1.stripe, config: { CURRENT_PLAN: 'single-report' } });
+    for (let i = 0; i < 2; i++) assert.equal((await t2.analyze('early@example.com', { cookie: ck })).data.isPaid, true, 'beta buyer still unlimited');
+    // a new customer under the new plan gets one report
+    const id2 = (await t2.analyze('later@example.com')).data.resultId;
+    const c2 = await t2.call('POST', '/api/create-checkout', { json: { resultId: id2 } });
+    const sid2 = sessionIdFromUrl(c2.data.url); t2.stripe.complete(sid2);
+    const v2 = await t2.call('GET', `/api/verify-payment?session_id=${sid2}`);
+    assert.equal(v2.data.plan, 'single-report');
+    assert.equal(v2.data.unlimited, false);
+    assert.equal(v2.data.creditsLeft, 0, 'bought from a report: that report only');
+    assert.deepEqual((await t2.analyze('later@example.com', { cookie: v2.setCookie })).data, { paywalled: true });
+    assert.equal(t2.db._purchases.find(p => p.email === 'early@example.com').entitlement_version, 'beta-unlimited-30d');
+    await t2.close();
+  });
+
+  test('unknown plan id fails at boot, not at checkout', async () => {
+    await assert.rejects(() => startApp({ config: { CURRENT_PLAN: 'typo-plan' } }), /Unknown plan/);
+  });
+});
+
+describe('analytics', () => {
+  test('metrics answer the beta questions without report content', async () => {
+    const t = await startApp();
+    const id = (await t.analyze('m@example.com')).data.resultId;
+    const c = await t.call('POST', '/api/create-checkout', { json: { resultId: id } });
+    const sid = sessionIdFromUrl(c.data.url); t.stripe.complete(sid);
+    const ck = (await t.call('GET', `/api/verify-payment?session_id=${sid}`)).setCookie;
+    await t.analyze('m@example.com', { cookie: ck, fields: { jobTitle: 'Head of People' } });
+    const r3 = await t.analyze('m@example.com', { cookie: ck });
+    t.db._analyses.find(a => a.result_id === r3.data.resultId).overall_score = 70; // pretend the resume improved
+    await t.call('POST', '/api/rewrite', { json: { resultId: r3.data.resultId, index: 0 } });
+    const login = await fetch(`${t.base}/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'password=admin-pass', redirect: 'manual' });
+    const admin = login.headers.get('set-cookie').split(';')[0];
+    const m = (await t.call('GET', '/api/admin/metrics', { cookie: admin })).data;
+    assert.equal(m.payingCustomers, 1);
+    assert.equal(m.roastsPerPayingCustomer.average, 3);
+    assert.equal(m.returningCustomersPct, 100);
+    assert.equal(m.distinctTargetRoles.max, 2);
+    assert.equal(m.scoreChange.firstToLatestAverage, 18);
+    assert.equal(m.scoreChange.sameRoleAverage, 18);
+    assert.ok(m.aiCostPerPayingCustomerUsd.average > 0);
+    assert.equal(m.rewriteUsage.total, 1);
+    assert.ok(m.hoursBetweenRoasts.samples === 2);
+    assert.deepEqual(leaks(m), []);
+    const row = t.db._analyses.find(a => a.result_id === r3.data.resultId);
+    assert.ok(row.ai_cost_micros > 0 && row.rewrite_cost_micros > 0 && row.ai_input_tokens > 0);
+    await t.close();
+  });
+
+  test('public plan endpoint shows the live Stripe price', async () => {
+    const t = await startApp();
+    const r = await t.call('GET', '/api/plan');
+    assert.deepEqual([r.data.priceCents, r.data.currency, r.data.unlimited, r.data.generationWindowDays, r.data.reportAccessDays], [2999, 'aud', true, 30, 90]);
+    await t.close();
   });
 });
 
@@ -217,12 +417,13 @@ describe('abuse and limits', () => {
   });
 
   test('global daily AI cap', async () => {
-    const t2 = await startApp({ config: { AI_DAILY_ANALYSIS_CAP: 2 } });
-    await t2.analyze('g1@example.com'); await t2.analyze('g2@example.com');
-    const r = await t2.analyze('g3@example.com');
-    assert.equal(r.status, 429);
-    assert.match(r.data.error, /capacity/);
-    await t2.close();
+    const t2 = await startApp({ config: { AI_DAILY_FREE_CAP: 2 } });
+    try {
+      await t2.analyze('g1@example.com'); await t2.analyze('g2@example.com');
+      const r = await t2.analyze('g3@example.com');
+      assert.equal(r.status, 429);
+      assert.match(r.data.error, /capacity/);
+    } finally { await t2.close(); }
   });
 
   test('database outage fails closed: no free reports, no AI spend', async () => {
@@ -306,12 +507,12 @@ describe('uploads', () => {
 describe('existing customers and edge cases', () => {
   let t; before(async () => { t = await startApp(); }); after(() => t.close());
 
-  test('pre-release checkout session (no metadata) unlocks their recent report AND adds a goodwill credit', async () => {
+  test('pre-release checkout session (no metadata) unlocks their recent report and gets the beta benefit', async () => {
     const id = (await t.analyze('legacy@example.com')).data.resultId;
     const sid = t.stripe.addLegacySession('legacy@example.com', 30);
     const v = await t.call('GET', `/api/verify-payment?session_id=${sid}`);
     assert.equal(v.data.resultId, id);
-    assert.equal(v.data.creditsLeft, 1);
+    assert.equal(v.data.unlimited, true);
     assert.equal((await t.call('GET', `/api/results/${id}`)).data.isPaid, true);
   });
 
@@ -338,6 +539,13 @@ describe('existing customers and edge cases', () => {
     assert.equal(r.data.accessExpired, true);
     assertRedacted(r.data.results);
     assert.equal((await t.call('GET', `/api/results/${id}/pdf`)).status, 403);
+    // still inside the 30-day beta window: re-unlocked at no charge
+    const free = await t.call('POST', '/api/create-checkout', { json: { resultId: id } });
+    assert.deepEqual(free.data, { alreadyPaid: true, resultId: id });
+    assert.equal((await t.call('GET', `/api/results/${id}`)).data.isPaid, true);
+    // beta window over too: buying again restores it
+    row.access_expires_at = new Date(Date.now() - 1000).toISOString();
+    t.db._purchases.filter(p => p.email === 'expiry@example.com').forEach(p => { p.generation_expires_at = new Date(Date.now() - 1000).toISOString(); });
     const c2 = await t.call('POST', '/api/create-checkout', { json: { resultId: id } });
     const sid2 = sessionIdFromUrl(c2.data.url); t.stripe.complete(sid2); await webhook(t, sid2);
     assert.equal((await t.call('GET', `/api/results/${id}`)).data.isPaid, true);

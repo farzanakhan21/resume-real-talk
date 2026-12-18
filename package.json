@@ -8,7 +8,7 @@
     "dev": "concurrently \"node server.js\" \"vite\"",
     "build": "vite build",
     "start": "node server.js",
-    "test": "RMR_NO_DEFAULT_APP=1 node --test test/*.test.mjs",
+    "test": "RMR_NO_DEFAULT_APP=1 node --test --test-timeout=30000 test/*.test.mjs",
     "test:ui": "npm run build && node scripts/ui-harness.mjs"
   },
   "dependencies": {

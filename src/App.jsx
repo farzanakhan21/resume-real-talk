@@ -20,6 +20,7 @@ import Results from './components/results/Results'
 import RewriteModal from './components/RewriteModal'
 import PaywallModal from './components/PaywallModal'
 import FindReportsModal from './components/FindReportsModal'
+import VerifyCodeModal from './components/VerifyCodeModal'
 import { apiJson } from './utils'
 
 const RESULTS_PATH = /^\/results\/([0-9a-f-]{36})$/i
@@ -38,6 +39,7 @@ export default function App() {
   const [userEmail, setUserEmail] = useState('')
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [paymentBanner, setPaymentBanner] = useState(null) // { kind: 'credit' | 'error', email }
+  const [verifyFor, setVerifyFor] = useState(null) // { email, marketingConsent } awaiting a code
 
   const trackPageView = (path) => {
     if (typeof window.gtag === 'function') window.gtag('event', 'page_view', { page_path: path })
@@ -61,6 +63,7 @@ export default function App() {
       showResults(id, {
         results: json.results, isPaid: !!json.isPaid, accessExpiresAt: json.accessExpiresAt,
         accessExpired: !!json.accessExpired, jobTitle: json.jobTitle || '', rewritesLeft: json.rewritesLeft || 0,
+        owner: json.owner || null,
       }, opts)
       return true
     }
@@ -173,13 +176,20 @@ export default function App() {
         setPaywallOpen(true)
         return
       }
+      if (json.verifyEmail) {
+        setView('home')
+        setVerifyFor({ email, marketingConsent })
+        return
+      }
       if (!ok || !json.success) throw new Error(json.error || 'Analysis failed. Please try again.')
 
       setPaymentBanner(null)
       showResults(json.resultId, {
         results: json.data, isPaid: !!json.isPaid, accessExpiresAt: json.accessExpiresAt,
         accessExpired: false, jobTitle: json.jobTitle || pendingData.jobTitle || '', rewritesLeft: json.rewritesLeft || 0,
+        owner: json.owner || null,
       })
+      if (typeof window.gtag === 'function') window.gtag('event', 'roast_complete', { plan: json.isPaid ? 'paid' : 'free' })
     } catch (err) {
       setGlobalError(err.message)
       setView('home')
@@ -207,6 +217,16 @@ export default function App() {
       return null
     }
     return json.error || 'Could not start checkout. Please try again.'
+  }
+
+  // Beta: go straight back to the form to roast another version
+  const handleRoastAgain = () => {
+    const email = report?.owner?.email || userEmail
+    if (email) setUserEmail(email)
+    setPaymentBanner({ kind: 'again', email })
+    window.history.pushState({}, '', '/')
+    setView('home')
+    setTimeout(() => document.getElementById('roast-form')?.scrollIntoView({ behavior: 'smooth' }), 350)
   }
 
   const handleReset = () => {
@@ -257,6 +277,15 @@ export default function App() {
                     </div>
                   </div>
                 )}
+                {paymentBanner?.kind === 'again' && (
+                  <div className="lp-form-confirmed">
+                    <span className="lp-form-confirmed__icon">↻</span>
+                    <div>
+                      <p className="lp-form-confirmed__title">Get roasted. Make changes. Get roasted again.</p>
+                      <p className="lp-form-confirmed__sub">Upload your new version (or try a different target role). Your beta access covers it.</p>
+                    </div>
+                  </div>
+                )}
                 {paymentBanner?.kind === 'error' && (
                   <div className="lp-form-confirmed">
                     <span className="lp-form-confirmed__icon">!</span>
@@ -292,6 +321,9 @@ export default function App() {
             accessExpiresAt={report.accessExpiresAt}
             accessExpired={report.accessExpired}
             rewritesLeft={report.rewritesLeft}
+            owner={report.owner}
+            onRoastAgain={handleRoastAgain}
+            onOpenReport={(id) => loadResult(id)}
             userEmail={userEmail}
             onRewrite={setRewriteTarget}
             onReset={handleReset}
@@ -319,6 +351,16 @@ export default function App() {
             onUpgrade={handleUpgrade}
             onClose={() => setPaywallOpen(false)}
             onFindReports={() => { setPaywallOpen(false); setFindReportsOpen(true) }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {verifyFor && (
+          <VerifyCodeModal
+            email={verifyFor.email}
+            onClose={() => setVerifyFor(null)}
+            onVerified={() => { const v = verifyFor; setVerifyFor(null); handleEmailSubmit(v.email, v.marketingConsent) }}
           />
         )}
       </AnimatePresence>

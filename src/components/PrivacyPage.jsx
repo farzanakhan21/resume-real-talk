@@ -50,10 +50,10 @@ export default function PrivacyPage({ onNavigate }) {
 
           <div className="lp-terms__section">
             <h2>3. Who processes it for us</h2>
-            <p>We use these service providers to run Roast My Resume. Most are based overseas (mainly the United States), so your information will be processed, and may be stored, outside Australia.</p>
+            <p>We use these service providers to run Roast My Resume. Our database is hosted in Singapore, and most of our providers are based in the United States, so your information will be stored and processed outside Australia.</p>
             <ul>
               <li><strong>Anthropic</strong> - AI that writes your report from your resume text. Anthropic doesn't use it to train its models and, under its standard terms, deletes it within 30 days unless the law or a safety review requires otherwise</li>
-              <li><strong>Supabase</strong> - database where your report and account details are stored</li>
+              <li><strong>Supabase</strong> - database where your report and account details are stored, hosted in Singapore</li>
               <li><strong>Vercel</strong> - website and server hosting. Server logs are kept for a short period</li>
               <li><strong>Stripe</strong> - payment processing. Stripe keeps payment records as required by financial regulations</li>
               <li><strong>Resend</strong> - sending emails (and our marketing list, if you opt in). Copies of sent emails are kept for 30 days</li>

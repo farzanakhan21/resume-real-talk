@@ -1,4 +1,4 @@
-export default function LandingFooter({ onNavigate }) {
+export default function LandingFooter({ onNavigate, onFindReports }) {
   const scrollToAbout = () => {
     if (window.location.pathname === '/') {
       const el = document.getElementById('lp-about')
@@ -21,7 +21,8 @@ export default function LandingFooter({ onNavigate }) {
         <div className="lp-footer__links">
           <button onClick={() => onNavigate('/faq')}>FAQs</button>
           <button onClick={scrollToAbout}>About</button>
-          <button onClick={() => onNavigate('/faq')}>Privacy</button>
+          <button onClick={() => onNavigate('/privacy')}>Privacy</button>
+          {onFindReports && <button onClick={onFindReports}>Find my reports</button>}
           <button onClick={() => onNavigate('/terms')}>Terms</button>
         </div>
         <div className="lp-footer__tag">

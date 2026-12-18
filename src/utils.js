@@ -52,3 +52,26 @@ export const copyToClipboard = async (text, onSuccess) => {
     onSuccess?.();
   }
 };
+
+// fetch + JSON that never throws on non-JSON responses (e.g. Vercel's plain-text
+// 413 "Request Entity Too Large", or an HTML 502 page).
+export async function apiJson(url, options) {
+  let res
+  try {
+    res = await fetch(url, options)
+  } catch {
+    return { ok: false, status: 0, json: { error: "Couldn't reach the server. Check your connection and try again." } }
+  }
+  let json
+  try {
+    json = await res.json()
+  } catch {
+    const msg = res.status === 413
+      ? 'That PDF is too big to upload. Export it again with smaller images (under 4MB) and try again.'
+      : res.status === 504
+        ? 'That took too long on our side. This did not use up your roast - please try again.'
+        : 'Something went wrong on our side. Please try again.'
+    json = { error: msg }
+  }
+  return { ok: res.ok, status: res.status, json }
+}

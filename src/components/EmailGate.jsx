@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 
-export default function EmailGate({ onSubmit, onClose }) {
-  const [email, setEmail] = useState('')
+export default function EmailGate({ onSubmit, onClose, initialEmail = '' }) {
+  const [email, setEmail] = useState(initialEmail)
+  const [consent, setConsent] = useState(false)
   const [error, setError] = useState('')
 
   const handleSubmit = (e) => {
     e.preventDefault()
     if (!email.trim() || !email.includes('@')) return setError('That doesn\'t look like an email address.')
     setError('')
-    onSubmit(email.trim())
+    onSubmit(email.trim(), consent)
   }
 
   return (
@@ -24,7 +25,7 @@ export default function EmailGate({ onSubmit, onClose }) {
         <button className="modal__close" onClick={onClose}>✕</button>
         <div className="modal__badge" style={{ background: 'var(--purple)' }}>almost there</div>
         <h2>Where should we send our roast to?</h2>
-        <p>Drop your email and we'll fire it straight to you. no spam.</p>
+        <p>Drop your email and we'll fire it straight to you. We only use it to send your report and anything about your purchase.</p>
         <form onSubmit={handleSubmit} noValidate>
           <div className="field">
             <input
@@ -37,6 +38,10 @@ export default function EmailGate({ onSubmit, onClose }) {
               required
             />
           </div>
+          <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0 0 1rem', cursor: 'pointer', lineHeight: 1.5 }}>
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: '0.2rem' }} />
+            <span>Also send me occasional career tips and updates from not ur regular hr. Unsubscribe anytime.</span>
+          </label>
           {error && <div className="error-msg" style={{ marginBottom: '1rem' }}>{error}</div>}
           <button type="submit" className="btn btn--primary" style={{ background: 'var(--purple)' }}>
             Roast me <span className="btn-arrow">→</span>

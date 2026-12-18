@@ -1,6 +1,12 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/index.js": { "maxDuration": 120 }
+  },
+  "crons": [
+    { "path": "/api/cron/retention", "schedule": "30 16 * * *" }
+  ],
   "routes": [
     { "src": "/api/(.*)", "dest": "/api/index" },
     { "src": "/admin(.*)", "dest": "/api/index" },

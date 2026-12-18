@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 
-export default function RewriteSuggestions({ data, onRewrite, jobTitle, roleCategory }) {
+export default function RewriteSuggestions({ data, onRewrite, resultId, rewritesLeft }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -11,7 +11,7 @@ export default function RewriteSuggestions({ data, onRewrite, jobTitle, roleCate
         <div style={{ fontSize: '1.25rem' }}>✏️</div>
         <div>
           <div style={{ fontWeight: 700, fontSize: '1rem', letterSpacing: '-0.01em' }}>Rewrite Suggestions</div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>Sections with the highest impact if rewritten</div>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>Sections with the highest impact if rewritten{typeof rewritesLeft === 'number' ? ` · ${rewritesLeft} rewrite${rewritesLeft === 1 ? '' : 's'} left` : ''}</div>
         </div>
       </div>
 
@@ -25,7 +25,8 @@ export default function RewriteSuggestions({ data, onRewrite, jobTitle, roleCate
             <button
               className="btn--outline-amber"
               style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
-              onClick={() => onRewrite({ section: item.section, originalText: item.originalText, whyItHurts: item.whyItHurts, direction: item.direction, jobTitle, roleCategory })}
+              disabled={rewritesLeft === 0}
+              onClick={() => onRewrite({ resultId, index: i, section: item.section })}
             >
               Rewrite this →
             </button>

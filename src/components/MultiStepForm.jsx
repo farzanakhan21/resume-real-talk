@@ -116,6 +116,7 @@ export default function MultiStepForm({ onSubmit, error }) {
   // ── File handling ────────────────────────────────────────────────────────
   const handleFile = (f) => {
     if (!f || f.type !== 'application/pdf') return setFormError('PDF only please - we can\'t read anything else.')
+    if (f.size > 4 * 1024 * 1024) return setFormError('That PDF is over 4MB. Export it again with smaller images, or "Save as PDF" from Word/Google Docs - it\'ll come out much smaller.')
     setFile(f); setFormError('')
   }
 
@@ -358,7 +359,10 @@ export default function MultiStepForm({ onSubmit, error }) {
                 <a href="/terms" target="_blank" rel="noopener noreferrer" className="msf-terms-link">
                   Terms and Conditions
                 </a>{' '}
-                and understand my resume data will be stored for 90 days.
+                and{' '}
+                <a href="/privacy" target="_blank" rel="noopener noreferrer" className="msf-terms-link">
+                  Privacy Policy
+                </a>. My resume is used to write my report and isn't kept.
               </span>
             </label>
 

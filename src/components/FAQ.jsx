@@ -8,7 +8,7 @@ const GENERAL = [
   },
   {
     q: 'Is my resume safe?',
-    a: 'Your resume is processed securely by AI to generate your analysis. Your results are stored for 90 days so you can access them anytime via your unique results link. After 90 days your data is permanently deleted. Your information is never sold or shared with third parties. To request early deletion of your data email farzana@noturregularhr.com',
+    a: "We read the text of your resume to write your report, then throw the file away - we don't keep your resume. Your report is stored so you can open it from your unique link, and deleted when its time is up (90 days for free roasts, or when online access ends for paid reports). We never sell your data. The full details, including which services process it, are in our Privacy Policy. To have your data deleted sooner, email farzana@noturregularhr.com.",
   },
   {
     q: 'How accurate is the feedback?',
@@ -24,11 +24,11 @@ const GENERAL = [
   },
   {
     q: "What's the difference between free and paid?",
-    a: "The free report shows your overall score, category scores and top issues - enough to know something's wrong. The paid report ($29.99 AUD) tells you exactly why and gives you the full plan to fix it - detailed recommendations, rewrite suggestions, LinkedIn profile rewrite, networking strategy and PDF download. You also get 30 days of unlimited access, so you can rewrite, re-upload and re-roast as many times as you need.",
+    a: "The free report shows your overall score, category scores and top issues - enough to know something's wrong. The paid report ($29.99 AUD) tells you exactly why and gives you the full plan to fix it - detailed recommendations, rewrite suggestions, LinkedIn profile rewrite, networking strategy, 30-day action plan and a PDF download. Your full report stays online for 90 days and the PDF is yours to keep.",
   },
   {
-    q: "how long do i get?",
-    a: "30 days of unlimited roasts from the day you pay. rewrite, re-upload, re-roast. no subscription, nothing renews. beta price is $29.99 and it's going up to $79, so if you're buying, buy now.",
+    q: 'How long can I access my full report?',
+    a: "Your full report stays online for 90 days from the day you pay - open it on any device from the link we email you, or use 'Find my reports'. The PDF is yours to keep forever. It's a one-time payment, no subscription, nothing renews.",
   },
   {
     q: "What's coming next?",
@@ -39,11 +39,11 @@ const GENERAL = [
 const PRIVACY_LEGAL = [
   {
     q: 'Is my resume stored or shared?',
-    a: 'Your resume content is used only to generate your analysis and is never sold or shared with third parties. The analysis results are stored securely in our database so you can access your report via your unique results link. Results are stored for 90 days and deleted upon request. To request deletion of your data, email farzana@noturregularhr.com.',
+    a: "We don't store your resume file. Its text is sent to our AI provider (Anthropic) to write your report. The report itself is stored in our database so you can open it from your unique link, then deleted after 90 days (free roasts) or when online access ends (paid reports). We use a small number of service providers to run the product - they're listed in our Privacy Policy. We never sell your data. To have it deleted sooner, email farzana@noturregularhr.com.",
   },
   {
     q: 'What data do you collect and what are my rights?',
-    a: 'We collect your resume content, analysis results, and email address provided during the process. You have the right to request access to or deletion of your personal data at any time. To make a request, email farzana@noturregularhr.com.',
+    a: 'We collect your email address, the role details you enter, the text of your resume (used to write your report, not kept) and the report itself. Marketing emails are only sent if you tick the box to opt in. You can ask to access, correct or delete your data at any time by emailing farzana@noturregularhr.com. See our Privacy Policy for the full detail.',
   },
   {
     q: 'Is this tool powered by AI?',
@@ -55,7 +55,7 @@ const PRIVACY_LEGAL = [
   },
   {
     q: 'What is your refund policy?',
-    a: 'Because your full report is generated and delivered immediately upon payment, we are unable to offer refunds once the analysis has been completed. If you experience a technical issue that prevents you from receiving your report, please contact us at farzana@noturregularhr.com and we will make it right.',
+    a: "If something goes wrong - your report doesn't arrive, it's missing sections, or it isn't what we described - email farzana@noturregularhr.com and we'll fix it, re-run it or refund you. A failed roast never uses up your purchase. Nothing here limits your rights under the Australian Consumer Law.",
   },
 ]
 

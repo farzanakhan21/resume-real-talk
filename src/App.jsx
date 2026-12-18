@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import Header from './components/Header'
 import TermsPage from './components/TermsPage'
+import PrivacyPage from './components/PrivacyPage'
 import LandingNav from './components/landing/LandingNav'
 import LandingHero from './components/landing/LandingHero'
 import LandingWho from './components/landing/LandingWho'
@@ -18,167 +19,123 @@ import LoadingScreen from './components/LoadingScreen'
 import Results from './components/results/Results'
 import RewriteModal from './components/RewriteModal'
 import PaywallModal from './components/PaywallModal'
+import FindReportsModal from './components/FindReportsModal'
+import { apiJson } from './utils'
+
+const RESULTS_PATH = /^\/results\/([0-9a-f-]{36})$/i
+const SESSION_KEY = 'nrhr_session' // only remembers WHICH report - never report data or paid status
 
 export default function App() {
-  const [view, setView] = useState('home') // 'home' | 'loading' | 'results' | 'about' | 'faq'
+  const [view, setView] = useState('home') // 'home' | 'loading' | 'results' | 'faq' | 'terms' | 'privacy'
   const [emailGateOpen, setEmailGateOpen] = useState(false)
   const [paywallOpen, setPaywallOpen] = useState(false)
+  const [findReportsOpen, setFindReportsOpen] = useState(false)
   const [pendingData, setPendingData] = useState(null)
-  const [results, setResults] = useState(null)
+  const [report, setReport] = useState(null) // { results, isPaid, accessExpiresAt, accessExpired, jobTitle, rewritesLeft }
   const [resultId, setResultId] = useState(null)
   const [rewriteTarget, setRewriteTarget] = useState(null)
   const [globalError, setGlobalError] = useState('')
-  const [isPaid, setIsPaid] = useState(false)
   const [userEmail, setUserEmail] = useState('')
   const [checkoutLoading, setCheckoutLoading] = useState(false)
-  const [paymentConfirmed, setPaymentConfirmed] = useState(false)
+  const [paymentBanner, setPaymentBanner] = useState(null) // { kind: 'credit' | 'error', email }
 
   const trackPageView = (path) => {
-    if (typeof window.gtag === 'function') {
-      window.gtag('event', 'page_view', { page_path: path })
+    if (typeof window.gtag === 'function') window.gtag('event', 'page_view', { page_path: path })
+  }
+
+  const showResults = (id, data, { push = true, replace = false } = {}) => {
+    setResultId(id)
+    setReport(data)
+    setView('results')
+    const path = `/results/${id}`
+    if (replace) window.history.replaceState({}, '', path)
+    else if (push && window.location.pathname !== path) window.history.pushState({}, '', path)
+    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ resultId: id })) } catch {}
+    window.scrollTo({ top: 0 })
+  }
+
+  // Always ask the server: it decides what this viewer may see.
+  const loadResult = async (id, opts = {}) => {
+    const { ok, json } = await apiJson(`/api/results/${id}`)
+    if (ok && json.results) {
+      showResults(id, {
+        results: json.results, isPaid: !!json.isPaid, accessExpiresAt: json.accessExpiresAt,
+        accessExpired: !!json.accessExpired, jobTitle: json.jobTitle || '', rewritesLeft: json.rewritesLeft || 0,
+      }, opts)
+      return true
     }
+    return false
   }
 
   const navigateTo = (path) => {
     if (path === '/about') {
-      // About is now a section on the homepage, not a separate page
       window.history.pushState({}, '', '/')
       setView('home')
       window.scrollTo({ top: 0 })
-      setTimeout(() => {
-        const el = document.getElementById('lp-about')
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }, 400)
+      setTimeout(() => document.getElementById('lp-about')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400)
       trackPageView('/about')
       return
     }
     window.history.pushState({}, '', path)
     if (path === '/faq') setView('faq')
     else if (path === '/terms') setView('terms')
+    else if (path === '/privacy') setView('privacy')
     else setView('home')
     window.scrollTo({ top: 0 })
     trackPageView(path)
   }
 
-  // Handle payment redirect, /about direct load, session restore, and back/forward
   useEffect(() => {
-    // Fire initial page view
-    if (typeof window.gtag === 'function') {
-      window.gtag('event', 'page_view', { page_path: window.location.pathname })
-    }
-
-    // Direct load of /faq or /terms
-    if (window.location.pathname === '/faq') { setView('faq'); return }
-    if (window.location.pathname === '/terms') { setView('terms'); return }
-    // /about is now a homepage section — redirect home and scroll
-    if (window.location.pathname === '/about') {
+    // gtag('config') in index.html already sends the first page_view
+    const p = window.location.pathname
+    if (p === '/faq') { setView('faq'); return }
+    if (p === '/terms') { setView('terms'); return }
+    if (p === '/privacy') { setView('privacy'); return }
+    if (p === '/about') {
       window.history.replaceState({}, '', '/')
-      setView('home')
-      setTimeout(() => {
-        const el = document.getElementById('lp-about')
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }, 500)
-      return
-    }
-    // Deep link: /results/:id — fetch persistent results from the API
-    const resultsMatch = window.location.pathname.match(/^\/results\/([0-9a-f-]{36})$/i)
-    if (resultsMatch) {
-      const id = resultsMatch[1]
-      fetch(`/api/results/${id}`)
-        .then(r => r.json())
-        .then(data => {
-          if (data.results) {
-            setResults(data.results)
-            setIsPaid(data.isPaid || false)
-            setUserEmail('')
-            setResultId(id)
-            setView('results')
-            window.scrollTo({ top: 0 })
-          } else {
-            // Results not found or expired — go home
-            window.history.replaceState({}, '', '/')
-            setView('home')
-          }
-        })
-        .catch(() => {
-          window.history.replaceState({}, '', '/')
-          setView('home')
-        })
-      return
+      setTimeout(() => document.getElementById('lp-about')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 500)
     }
 
     const params = new URLSearchParams(window.location.search)
     const payment = params.get('payment')
     const sessionId = params.get('session_id')
-    const email = params.get('email')
+    const resultsMatch = p.match(RESULTS_PATH)
 
     if (payment === 'success' && sessionId) {
       window.history.replaceState({}, '', '/')
-      fetch(`/api/verify-payment?session_id=${sessionId}&email=${encodeURIComponent(email || '')}`)
-        .then(r => r.json())
-        .then(data => {
-          if (data.paid) {
-            const resolvedEmail = data.email || email || ''
-            // Remembered so the server can verify paid access via Stripe if Supabase is down
-            try { localStorage.setItem('nrhr_paid_session', JSON.stringify({ sessionId, email: resolvedEmail })) } catch {}
-            setIsPaid(true)
-            setUserEmail(resolvedEmail)
-            const saved = sessionStorage.getItem('nrhr_session')
-            if (saved) {
-              try {
-                const { results: savedResults, jobTitle: savedJobTitle } = JSON.parse(saved)
-                if (savedResults) {
-                  setResults(savedResults)
-                  sessionStorage.setItem('nrhr_session', JSON.stringify({ results: savedResults, isPaid: true, userEmail: resolvedEmail, jobTitle: savedJobTitle || '' }))
-                  setView('results')
-                  // Send paid email with PDF - fire and forget
-                  fetch('/api/resend-results', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: resolvedEmail, jobTitle: savedJobTitle || '', data: savedResults, sessionId }),
-                  }).catch(() => {})
-                } else {
-                  // No saved results (e.g. different tab/browser) - show confirmation banner
-                  setPaymentConfirmed(true)
-                }
-              } catch {
-                setPaymentConfirmed(true)
-              }
-            } else {
-              setPaymentConfirmed(true)
-            }
-          }
-        })
-        .catch(() => {})
+      apiJson(`/api/verify-payment?session_id=${encodeURIComponent(sessionId)}`).then(async ({ json }) => {
+        if (json.paid) {
+          if (typeof window.gtag === 'function') window.gtag('event', 'purchase', { currency: 'AUD', transaction_id: sessionId })
+          setUserEmail(json.email || '')
+          if (json.resultId && await loadResult(json.resultId, { replace: true })) return
+          setPaymentBanner({ kind: 'credit', email: json.email || '' })
+          setTimeout(() => document.getElementById('roast-form')?.scrollIntoView({ behavior: 'smooth' }), 300)
+        } else {
+          setPaymentBanner({ kind: 'error' })
+        }
+      })
+    } else if (resultsMatch) {
+      if (payment === 'cancelled') window.history.replaceState({}, '', p)
+      loadResult(resultsMatch[1], { push: false }).then(found => {
+        if (!found) { window.history.replaceState({}, '', '/'); setGlobalError('That report link has expired or does not exist.') }
+      })
     } else if (payment === 'cancelled') {
       window.history.replaceState({}, '', '/')
-    } else {
-      // Restore results from sessionStorage (handles browser back button)
-      const saved = sessionStorage.getItem('nrhr_session')
-      if (saved) {
-        try {
-          const { results: savedResults, isPaid: savedPaid, userEmail: savedEmail, resultId: savedResultId } = JSON.parse(saved)
-          if (savedResults) {
-            setResults(savedResults)
-            setIsPaid(savedPaid || false)
-            setUserEmail(savedEmail || '')
-            if (savedResultId) setResultId(savedResultId)
-            setView('results')
-          }
-          // Note: jobTitle is also stored in the session but only needed for resend-results
-        } catch {}
-      }
     }
 
     const handlePopState = () => {
-      const p = window.location.pathname
-      if (p === '/faq') setView('faq')
-      else if (p === '/terms') setView('terms')
+      const path = window.location.pathname
+      const m = path.match(RESULTS_PATH)
+      if (m) { loadResult(m[1], { push: false }); return }
+      if (path === '/faq') setView('faq')
+      else if (path === '/terms') setView('terms')
+      else if (path === '/privacy') setView('privacy')
       else setView('home')
       window.scrollTo({ top: 0 })
     }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const handleFormSubmit = (formData) => {
@@ -186,7 +143,7 @@ export default function App() {
     setEmailGateOpen(true)
   }
 
-  const handleEmailSubmit = async (email) => {
+  const handleEmailSubmit = async (email, marketingConsent) => {
     setEmailGateOpen(false)
     setUserEmail(email)
     setView('loading')
@@ -196,7 +153,6 @@ export default function App() {
       const fd = new FormData()
       fd.append('resume', pendingData.file)
       fd.append('jobTitle', pendingData.jobTitle)
-      // testPaid bypass is only available in non-production builds
       if (!import.meta.env.PROD && new URLSearchParams(window.location.search).get('test') === 'paid') {
         fd.append('testPaid', 'true')
       }
@@ -208,74 +164,66 @@ export default function App() {
       fd.append('company', pendingData.company || '')
       fd.append('previousIndustry', pendingData.previousIndustry || '')
       fd.append('email', email)
-      try {
-        const paidSession = JSON.parse(localStorage.getItem('nrhr_paid_session') || 'null')
-        if (paidSession?.sessionId && paidSession.email?.toLowerCase() === email.toLowerCase().trim()) {
-          fd.append('sessionId', paidSession.sessionId)
-        }
-      } catch {}
+      fd.append('marketingConsent', marketingConsent ? 'true' : 'false')
 
-      const res = await fetch('/api/analyze', { method: 'POST', body: fd })
-      const json = await res.json()
+      const { ok, json } = await apiJson('/api/analyze', { method: 'POST', body: fd })
 
       if (json.paywalled) {
         setView('home')
         setPaywallOpen(true)
         return
       }
+      if (!ok || !json.success) throw new Error(json.error || 'Analysis failed. Please try again.')
 
-      if (!res.ok || !json.success) throw new Error(json.error || 'Analysis failed.')
-
-      setResults(json.data)
-      setIsPaid(json.isPaid || false)
-      if (json.resultId) setResultId(json.resultId)
-      sessionStorage.setItem('nrhr_session', JSON.stringify({ results: json.data, isPaid: json.isPaid || false, userEmail: email, jobTitle: pendingData.jobTitle || '', resultId: json.resultId || null }))
-      setView('results')
-      window.scrollTo({ top: 0 })
+      setPaymentBanner(null)
+      showResults(json.resultId, {
+        results: json.data, isPaid: !!json.isPaid, accessExpiresAt: json.accessExpiresAt,
+        accessExpired: false, jobTitle: json.jobTitle || pendingData.jobTitle || '', rewritesLeft: json.rewritesLeft || 0,
+      })
     } catch (err) {
       setGlobalError(err.message)
       setView('home')
+      setTimeout(() => document.getElementById('roast-form')?.scrollIntoView({ behavior: 'smooth' }), 300)
     }
   }
 
+  // From a report: pay for THAT report (works from the emailed link, any device).
+  // From the paywall: pay by email for a full roast.
   const handleUpgrade = async (promoCode = '') => {
     setCheckoutLoading(true)
-    try {
-      const res = await fetch('/api/create-checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: userEmail, promoCode: promoCode.trim(), resultId }),
-      })
-      const json = await res.json()
-      if (json.url) {
-        window.location.href = json.url
-        return null
-      } else {
-        setCheckoutLoading(false)
-        return json.error || 'Could not start checkout. Please try again.'
-      }
-    } catch {
-      setCheckoutLoading(false)
-      return 'Could not connect to payment service. Please try again.'
+    if (typeof window.gtag === 'function') window.gtag('event', 'begin_checkout', { currency: 'AUD' })
+    const body = view === 'results' && resultId
+      ? { resultId, promoCode: promoCode.trim() }
+      : { email: userEmail, promoCode: promoCode.trim() }
+    const { json } = await apiJson('/api/create-checkout', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    })
+    if (json.url) { window.location.href = json.url; return null }
+    setCheckoutLoading(false)
+    if (json.alreadyPaid) {
+      setPaywallOpen(false)
+      if (json.resultId) { await loadResult(json.resultId, { push: false }); return null }
+      setPaymentBanner({ kind: 'credit', email: userEmail })
+      return null
     }
+    return json.error || 'Could not start checkout. Please try again.'
   }
 
   const handleReset = () => {
-    sessionStorage.removeItem('nrhr_session')
+    try { sessionStorage.removeItem(SESSION_KEY) } catch {}
+    window.history.pushState({}, '', '/')
     setView('home')
-    setResults(null)
+    setReport(null)
     setResultId(null)
     setPendingData(null)
     setGlobalError('')
-    setIsPaid(false)
-    setUserEmail('')
-    setPaymentConfirmed(false)
+    setPaymentBanner(null)
     window.scrollTo({ top: 0 })
   }
 
   return (
     <>
-      {view !== 'home' && view !== 'faq' && view !== 'about' && view !== 'terms' && <Header view={view} onNavigate={navigateTo} />}
+      {view !== 'home' && view !== 'faq' && view !== 'about' && view !== 'terms' && view !== 'privacy' && <Header view={view} onNavigate={navigateTo} />}
 
       <AnimatePresence>
         {view === 'home' && (
@@ -298,12 +246,25 @@ export default function App() {
             </div>
             <div className="lp-form-body">
               <div className="lp-form-body__inner">
-                {paymentConfirmed && (
+                {paymentBanner?.kind === 'credit' && (
                   <div className="lp-form-confirmed">
                     <span className="lp-form-confirmed__icon">✓</span>
                     <div>
                       <p className="lp-form-confirmed__title">Payment confirmed - you're in.</p>
-                      <p className="lp-form-confirmed__sub">Re-upload your resume below to get your full paid report with PDF attached. Your email is already unlocked.</p>
+                      <p className="lp-form-confirmed__sub">
+                        Upload your resume below using {paymentBanner.email ? <strong>{paymentBanner.email}</strong> : 'the email you paid with'} and you'll get the full report with PDF. Works on any device. If a roast fails, it doesn't use up your purchase.
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {paymentBanner?.kind === 'error' && (
+                  <div className="lp-form-confirmed">
+                    <span className="lp-form-confirmed__icon">!</span>
+                    <div>
+                      <p className="lp-form-confirmed__title">We couldn't confirm your payment yet.</p>
+                      <p className="lp-form-confirmed__sub">
+                        If you were charged, your purchase is safe. <button className="link-button" onClick={() => setFindReportsOpen(true)}>Email me my reports</button> or contact farzana@noturregularhr.com.
+                      </p>
                     </div>
                   </div>
                 )}
@@ -312,29 +273,30 @@ export default function App() {
                 </div>
               </div>
             </div>
-            <LandingFooter onNavigate={navigateTo} />
+            <LandingFooter onNavigate={navigateTo} onFindReports={() => setFindReportsOpen(true)} />
           </motion.div>
         )}
 
-        {view === 'faq' && (
-          <FAQPage key="faq" onNavigate={navigateTo} />
-        )}
-
-        {view === 'terms' && (
-          <TermsPage key="terms" onNavigate={navigateTo} />
-        )}
+        {view === 'faq' && <FAQPage key="faq" onNavigate={navigateTo} />}
+        {view === 'terms' && <TermsPage key="terms" onNavigate={navigateTo} />}
+        {view === 'privacy' && <PrivacyPage key="privacy" onNavigate={navigateTo} />}
 
         {view === 'loading' && <LoadingScreen key="loading" />}
 
-        {view === 'results' && results && (
+        {view === 'results' && report && (
           <Results
             key="results"
-            data={results}
-            isPaid={isPaid}
+            data={report.results}
+            isPaid={report.isPaid}
+            resultId={resultId}
+            accessExpiresAt={report.accessExpiresAt}
+            accessExpired={report.accessExpired}
+            rewritesLeft={report.rewritesLeft}
             userEmail={userEmail}
             onRewrite={setRewriteTarget}
             onReset={handleReset}
             onUpgrade={handleUpgrade}
+            onFindReports={() => setFindReportsOpen(true)}
           />
         )}
       </AnimatePresence>
@@ -342,6 +304,7 @@ export default function App() {
       <AnimatePresence>
         {emailGateOpen && (
           <EmailGate
+            initialEmail={paymentBanner?.email || userEmail}
             onSubmit={handleEmailSubmit}
             onClose={() => setEmailGateOpen(false)}
           />
@@ -355,7 +318,14 @@ export default function App() {
             loading={checkoutLoading}
             onUpgrade={handleUpgrade}
             onClose={() => setPaywallOpen(false)}
+            onFindReports={() => { setPaywallOpen(false); setFindReportsOpen(true) }}
           />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {findReportsOpen && (
+          <FindReportsModal initialEmail={userEmail} onClose={() => setFindReportsOpen(false)} />
         )}
       </AnimatePresence>
 
@@ -364,11 +334,12 @@ export default function App() {
           <RewriteModal
             target={rewriteTarget}
             onClose={() => setRewriteTarget(null)}
+            onRewritesLeft={(n) => setReport(r => (r ? { ...r, rewritesLeft: n } : r))}
           />
         )}
       </AnimatePresence>
 
-      {view !== 'results' && view !== 'home' && view !== 'faq' && view !== 'terms' && (
+      {view !== 'results' && view !== 'home' && view !== 'faq' && view !== 'terms' && view !== 'privacy' && (
         <footer className="footer">
           <p>not ur regular hr - est. 2016 &copy; 2026 · built different. because you deserve better than a template.</p>
           <p className="footer__links">

@@ -14,3 +14,4 @@ server-out.txt
 server-err.txt
 
 .vercel
+analyses.json

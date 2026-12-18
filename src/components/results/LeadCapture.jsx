@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 
 const OFFERINGS = [
   { icon: '🔍', title: 'Hard Truth + Core Disconnect', desc: 'What\'s actually blocking you - not what you want to hear, what you need to' },
-  { icon: '✏️', title: 'Rewrite Suggestions', desc: 'Copy-paste replacements for your weakest sections' },
+  { icon: '✏️', title: 'Rewrite Suggestions', desc: 'Your weakest sections, with rewrite studio to generate copy-paste versions' },
   { icon: '🎖️', title: 'Executive Presence Analysis', desc: 'Why you might be underselling seniority without realising it' },
   { icon: '✦', title: 'Hidden Competitive Advantages', desc: 'What makes you different that isn\'t coming through on paper' },
   { icon: '💼', title: 'LinkedIn Profile Rewrite', desc: 'Headline, about section, and experience framing - ready to paste' },
@@ -29,7 +29,7 @@ export default function LeadCapture({ onUpgrade }) {
     >
       <div className="lead-label">you've seen the problem. here's the fix.</div>
       <div className="lead-label">beta pricing</div>
-      <h2>get the full report for $29.99 AUD - beta price, $79 after</h2>
+      <h2>Get the full report for <s>$79</s> $29.99 AUD →</h2>
       <p className="lead-price-note">price increases as the product grows.</p>
       <p className="lead-sub">
         You know something is off. The full report tells you exactly what, why, and precisely what to do about it.
@@ -72,7 +72,7 @@ export default function LeadCapture({ onUpgrade }) {
         Unlock everything for $29.99 AUD →
       </button>
       <p className="lead-price-note">
-        one-time payment · no subscription · 30 days unlimited access · secure checkout via stripe
+        One-time payment · Secure checkout via Stripe · Instant access · Online for 90 days, PDF yours to keep
       </p>
     </motion.div>
   )

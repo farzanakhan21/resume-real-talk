@@ -24,7 +24,7 @@ export default function TermsPage({ onNavigate }) {
       <div className="lp-faq-body">
         <div className="lp-faq-body__inner lp-terms">
 
-          <p className="lp-terms__meta">Roast My Resume by NURHR &mdash; Last updated: June 2026</p>
+          <p className="lp-terms__meta">Roast My Resume by NURHR - Last updated: December 2026</p>
 
           <div className="lp-terms__section">
             <h2>1. Acceptance of Terms</h2>
@@ -37,39 +37,31 @@ export default function TermsPage({ onNavigate }) {
           </div>
 
           <div className="lp-terms__section">
-            <h2>3. Data Collection and Storage</h2>
-            <p>By using Roast My Resume you agree to the following:</p>
+            <h2>3. Your Data</h2>
+            <p>How we collect, use, store and delete your personal information is set out in our <a href="/privacy">Privacy Policy</a>. In short:</p>
             <ul>
-              <li>Your resume content is processed solely to generate your analysis</li>
-              <li>Your analysis results are stored securely for 90 days from the date of purchase</li>
-              <li>Your email address is collected at checkout and used to deliver your results</li>
-              <li>Your data is never sold, shared, or used for advertising purposes</li>
-              <li>After 90 days your results are permanently deleted from our systems</li>
+              <li>Your resume text is used only to generate your analysis. We do not keep the resume file</li>
+              <li>Free reports are stored for 90 days. Paid reports are stored while online access lasts (90 days from purchase)</li>
+              <li>Your email address is used to deliver your results and anything about your purchase. Marketing emails are only sent if you opt in</li>
+              <li>We never sell your data</li>
             </ul>
           </div>
-
           <div className="lp-terms__section">
             <h2>4. Your Rights</h2>
-            <p>You have the right to:</p>
-            <ul>
-              <li>Request access to the data we hold about you</li>
-              <li>Request deletion of your data at any time before the 90 day period</li>
-              <li>Withdraw consent for data storage at any time</li>
-            </ul>
-            <p>To exercise any of these rights email <a href="mailto:farzana@noturregularhr.com">farzana@noturregularhr.com</a></p>
+            <p>You can ask to access, correct or delete your personal information at any time. Email <a href="mailto:farzana@noturregularhr.com">farzana@noturregularhr.com</a>.</p>
           </div>
-
           <div className="lp-terms__section">
-            <h2>5. Payment and Refunds</h2>
+            <h2>5. Payment, Access and Refunds</h2>
             <ul>
-              <li>All payments are processed securely via Stripe</li>
-              <li>Beta pricing is subject to change without notice</li>
-              <li>Paid access lasts 30 days from the date of payment and includes unlimited analyses for the email address used at checkout. It does not renew and there is no subscription.</li>
-              <li>All sales are final. Due to the nature of digital services, we do not offer refunds once your analysis has been generated</li>
-              <li>If you experience a technical issue that prevents you from receiving your results, please contact <a href="mailto:farzana@noturregularhr.com">farzana@noturregularhr.com</a> and we will resolve it</li>
+              <li>All payments are processed securely via Stripe. It is a one-time payment, not a subscription</li>
+              <li>A purchase unlocks the full report for the resume you submitted. The full report is available online for 90 days from the date of payment, and the PDF is yours to keep</li>
+              <li>If you buy before submitting your resume, your purchase includes one full analysis, to be used within 90 days</li>
+              <li>If an analysis fails to generate, it does not use up your purchase</li>
+              <li>Beta pricing may change for future purchases. Changes never affect what you have already bought</li>
+              <li>If your report does not arrive, is missing sections, or is not as described, contact <a href="mailto:farzana@noturregularhr.com">farzana@noturregularhr.com</a> and we will fix it, re-run it or refund you</li>
+              <li>Nothing in these terms excludes, restricts or modifies any right or remedy you have under the Australian Consumer Law</li>
             </ul>
           </div>
-
           <div className="lp-terms__section">
             <h2>6. Intellectual Property</h2>
             <p>All content, copy, methodology, brand assets, and software including Roast My Resume and NURHR are owned by NURHR and protected under applicable copyright law. &copy; 2026 NURHR. You may not reproduce, redistribute, or repurpose any content without written permission.</p>

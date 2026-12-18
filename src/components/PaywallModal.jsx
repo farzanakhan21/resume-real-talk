@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
-export default function PaywallModal({ email, onClose, onUpgrade, loading }) {
+export default function PaywallModal({ email, onClose, onUpgrade, loading, onFindReports }) {
   const [promoCode, setPromoCode] = useState('')
   const [promoError, setPromoError] = useState('')
 
@@ -31,23 +31,20 @@ export default function PaywallModal({ email, onClose, onUpgrade, loading }) {
           <button className="modal__close" onClick={onClose}>✕</button>
           <div className="modal__badge">you've been roasted before</div>
           <div className="modal__badge">beta pricing</div>
-          <h2>once is free. twice is $29.99.</h2>
+          <h2>Once is free. Twice is <s>$79</s> $29.99.</h2>
           <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', fontFamily: 'var(--mono)' }}>
-            beta price. it goes to $79 when beta ends.
+            price increases as the product grows.
           </p>
           <p>
-            You've already had your free roast. Unlock the full report - LinkedIn rewrite, 30-day visibility plan, PDF download, and more.
-          </p>
-          <p>
-            that gets you 30 days of unlimited roasts. fix it, re-upload, see if it actually landed. as many times as you need.
+            You've already had your free roast. Get a full roast of your resume - LinkedIn rewrite, 30-day visibility plan, rewrite suggestions and a PDF that's yours to keep.
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '1.75rem' }}>
             {[
-              { icon: '📄', text: 'Full analysis report - downloadable PDF' },
+              { icon: '📄', text: 'Full analysis report - online for 90 days, PDF yours to keep' },
               { icon: '💼', text: 'LinkedIn profile rewrite - headline, about, experience' },
               { icon: '📈', text: '30-day visibility sprint - week-by-week action plan' },
-              { icon: '🎯', text: '5 targeted rewrite suggestions (vs 3 in free)' },
+              { icon: '🎯', text: '5 targeted rewrite suggestions with rewrite studio' },
             ].map(({ icon, text }) => (
               <div key={text} style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
                 <span style={{ flexShrink: 0 }}>{icon}</span>
@@ -89,11 +86,16 @@ export default function PaywallModal({ email, onClose, onUpgrade, loading }) {
             </button>
           </div>
           <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', marginTop: '0.75rem', fontFamily: 'var(--mono)' }}>
-            one-time payment · no subscription · 30 days unlimited access · secure checkout via stripe
+            One-time payment · Secure checkout via Stripe · Instant access
           </p>
           <p style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', marginTop: '0.35rem' }}>
-            All sales are final. No refunds on digital products.
+            Something not right with your report? Email farzana@noturregularhr.com and we'll fix it, re-run it or refund you.
           </p>
+          {onFindReports && (
+            <p style={{ fontSize: '0.75rem', marginTop: '0.5rem' }}>
+              Already paid? <button className="link-button" onClick={onFindReports}>Email me my reports</button>
+            </p>
+          )}
         </motion.div>
       </motion.div>
     </AnimatePresence>

@@ -36,17 +36,11 @@ function SectionHeader({ num, title, amberAccent }) {
   )
 }
 
-export default function Results({ data, isPaid, userEmail, onRewrite, onReset, onUpgrade }) {
-  const jobTitle = data.positioningStrategy?.linkedinHeadline || ''
-  const roleCategory = ''
+export default function Results({ data, isPaid, resultId, accessExpiresAt, accessExpired, rewritesLeft, userEmail, onRewrite, onReset, onUpgrade, onFindReports }) {
   const [bannerDismissed, setBannerDismissed] = useState(false)
-
-  const handlePrint = () => {
-    const prev = document.title
-    document.title = 'resume-roast-report'
-    window.print()
-    document.title = prev
-  }
+  const accessUntil = accessExpiresAt
+    ? new Date(accessExpiresAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
+    : null
 
   return (
     <motion.div
@@ -79,10 +73,22 @@ export default function Results({ data, isPaid, userEmail, onRewrite, onReset, o
 
         {isPaid && (
           <div className="no-print" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.4rem', marginBottom: '1.5rem' }}>
-            <button className="btn btn--ghost" onClick={handlePrint} style={{ fontSize: '0.85rem' }}>
+            <a className="btn btn--ghost" href={`/api/results/${resultId}/pdf`} download="resume-roast-report.pdf" style={{ fontSize: '0.85rem' }}>
               Download PDF report
-            </button>
-            <p className="pdf-hint">When saving as PDF, uncheck 'Headers and footers' in your print dialog for the cleanest result.</p>
+            </a>
+            <p className="pdf-hint">
+              The PDF is yours to keep.{accessUntil ? ` This page stays online until ${accessUntil}.` : ''}
+            </p>
+          </div>
+        )}
+
+        {accessExpired && (
+          <div className="ai-banner no-print">
+            <p className="ai-banner__text">
+              <span className="ai-banner__label">Online access ended</span>
+              The full version of this report was available online for 90 days. Check your email for your PDF copy, or{' '}
+              <button className="link-button" onClick={onFindReports}>email me my report links</button>.
+            </p>
           </div>
         )}
 
@@ -158,7 +164,7 @@ export default function Results({ data, isPaid, userEmail, onRewrite, onReset, o
             <div style={{ height: '1rem' }} />
             <IndustryGaps data={data.industryTranslation} />
             <div style={{ height: '1rem' }} />
-            <RewriteSuggestions data={data.rewriteSuggestions} onRewrite={onRewrite} jobTitle={jobTitle} roleCategory={roleCategory} />
+            <RewriteSuggestions data={data.rewriteSuggestions} onRewrite={onRewrite} resultId={resultId} rewritesLeft={rewritesLeft} />
           </>
         )}
 
@@ -192,7 +198,7 @@ export default function Results({ data, isPaid, userEmail, onRewrite, onReset, o
         )}
 
         {/* Lead capture for free users */}
-        {!isPaid && <LeadCapture onUpgrade={onUpgrade} />}
+        {!isPaid && !accessExpired && <LeadCapture onUpgrade={onUpgrade} />}
 
         <div className="no-print" style={{ textAlign: 'center', marginTop: '4rem' }}>
           <button className="btn btn--ghost" onClick={onReset}>

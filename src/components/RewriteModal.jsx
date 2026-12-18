@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { copyToClipboard } from '../utils'
+import { copyToClipboard, apiJson } from '../utils'
 
 const VERSIONS = [
   { key: 'ats', label: 'ATS-Optimised', desc: 'Keyword-rich, metric-driven, scan-friendly' },
@@ -9,7 +9,7 @@ const VERSIONS = [
   { key: 'concise', label: 'Ultra-Concise', desc: 'Maximum signal, minimum words' },
 ]
 
-export default function RewriteModal({ target, onClose }) {
+export default function RewriteModal({ target, onClose, onRewritesLeft }) {
   const [loading, setLoading] = useState(true)
   const [rewrites, setRewrites] = useState(null)
   const [error, setError] = useState('')
@@ -18,14 +18,14 @@ export default function RewriteModal({ target, onClose }) {
   useEffect(() => {
     async function fetchRewrites() {
       try {
-        const res = await fetch('/api/rewrite', {
+        const { ok, json } = await apiJson('/api/rewrite', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(target),
+          body: JSON.stringify({ resultId: target.resultId, index: target.index }),
         })
-        const json = await res.json()
-        if (!res.ok || !json.success) throw new Error(json.error || 'Rewrite failed.')
+        if (!ok || !json.success) throw new Error(json.error || 'Rewrite failed.')
         setRewrites(json.data)
+        if (typeof json.rewritesLeft === 'number') onRewritesLeft?.(json.rewritesLeft)
       } catch (err) {
         setError(err.message)
       } finally {

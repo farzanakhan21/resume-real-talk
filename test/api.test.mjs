@@ -747,5 +747,18 @@ describe('release safeguards', () => {
       assert.equal(r.data.resumePdfsDeleted, 0);
       assert.equal(deleted, false);
     } finally { await t.close(); }
+    const t2 = await startApp({ config: { RESUME_PDF_DELETION: 'unpaid' } });
+    try {
+      let args; t2.db.deleteExpiredResumes = async (a) => { args = a; return 2; };
+      const r = await t2.call('GET', '/api/cron/retention', { headers: { authorization: 'Bearer cron-secret' } });
+      assert.equal(r.data.resumePdfsDeleted, 2);
+      assert.deepEqual(args, { unpaidOnly: true }, 'paying customers\' files are kept for remediation');
+    } finally { await t2.close(); }
+  });
+
+  test('rewrite studio cannot invent figures', async () => {
+    const { stripInventedNumbers } = await import('../server.js');
+    const out = stripInventedNumbers('Cut turnover 40% and saved $3M across 300 staff since 2019', 'Reduced turnover 35% for 300 staff, saved $2M in 2021');
+    assert.equal(out, 'Cut turnover [add metric] and saved [add metric] across 300 staff since 2019');
   });
 });

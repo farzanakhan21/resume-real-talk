@@ -135,9 +135,10 @@ Card `4242 4242 4242 4242`, any future date, any CVC.
 
 ## 7. Decisions waiting on you
 - **Retention (approved in principle, NOT enabled):** free 30 days, paid 90 days from generation.
-  `RETENTION_ENABLED` and `RESUME_PDF_DELETION_ENABLED` stay off until the existing-customer
-  investigation is done and missing deliverables are restored. Legacy resume PDFs are therefore
-  kept past 90 days; the privacy page says they're deleted by 31 March 2027 at the latest.
+  `RETENTION_ENABLED` stays off until the existing-customer investigation is done and missing
+  deliverables are restored. Legacy resume PDFs: `RESUME_PDF_DELETION=unpaid` deletes expired files
+  of people who never paid (not needed for remediation) - recommended at release. Switch to `all`
+  once remediation is verified, and no later than 31 March 2027 (approved latest date).
 - **Fair-use pace (decided):** 5 an hour / 10 a day, shown before purchase and in Terms/FAQ.
   Change the env vars AND the copy together.
 - **After beta:** add a new plan to `lib/plans.js`, set `CURRENT_PLAN`. Beta buyers keep their terms.

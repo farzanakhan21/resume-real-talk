@@ -3,8 +3,8 @@ import { motion } from 'framer-motion'
 import { usePlan, priceLabel } from '../../usePlan'
 
 const OFFERINGS = [
-  { icon: '🔍', title: 'Hard Truth + Core Disconnect', desc: 'What\'s actually blocking you - not what you want to hear, what you need to' },
-  { icon: '✏️', title: 'Rewrite Suggestions', desc: 'Your weakest sections, with rewrite studio to generate copy-paste versions' },
+  { icon: '🔍', title: 'Hard Truth + Core Disconnect', desc: 'What\'s most likely holding you back - not what you want to hear, what you need to' },
+  { icon: '✏️', title: 'Rewrite Suggestions', desc: 'Your weakest sections, plus rewrite studio (15 per report) for ready-to-edit versions' },
   { icon: '🎖️', title: 'Executive Presence Analysis', desc: 'Why you might be underselling seniority without realising it' },
   { icon: '✦', title: 'Hidden Competitive Advantages', desc: 'What makes you different that isn\'t coming through on paper' },
   { icon: '💼', title: 'LinkedIn Profile Rewrite', desc: 'Headline, about section, and experience framing - ready to paste' },
@@ -36,7 +36,7 @@ export default function LeadCapture({ onUpgrade }) {
       <h2>Get roasted. Make changes. Get roasted again.</h2>
       <p className="lead-price-note">Enjoy {plan.generationWindowDays} days of unlimited full resume roasts during beta. One payment. No subscription.</p>
       <p className="lead-sub">
-        You know something is off. The full report tells you exactly what, why, and precisely what to do about it.
+        You know something is off. The full report shows what's holding your resume back, why it matters to the people hiring, and what to change first.
       </p>
 
       <div className="lead-grid">

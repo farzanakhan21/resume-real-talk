@@ -24,7 +24,7 @@ const GENERAL = [
   },
   {
     q: "What's the difference between free and paid?",
-    a: "The free report shows your overall score, category scores and top issues - enough to know something's wrong. Paid access tells you exactly why and gives you the full plan to fix it - detailed recommendations, rewrite suggestions, LinkedIn profile rewrite, networking strategy, 30-day action plan and a PDF download. During beta, one payment gets you 30 days of unlimited full roasts, so you can make changes and get roasted again.",
+    a: "The free report shows your overall score, category scores and top issues - enough to know something's wrong. Paid access explains why and gives you a full plan to fix it - detailed recommendations, rewrite suggestions, LinkedIn profile rewrite, networking strategy, 30-day action plan and a PDF download. During beta, one payment gets you 30 days of unlimited full roasts, so you can make changes and get roasted again.",
   },
   {
     q: 'What does "unlimited roasts" mean?',

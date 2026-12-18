@@ -42,7 +42,7 @@ export default function PaywallModal({ email, onClose, onUpgrade, loading, onFin
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '1.75rem' }}>
             {[
               { icon: '🔁', text: `Unlimited full roasts for ${plan.generationWindowDays} days - upload new versions, test different target roles` },
-              { icon: '📄', text: 'Every roast is the full report: rewrite suggestions, LinkedIn rewrite, 30-day plan' },
+              { icon: '📄', text: `Every roast is the full report: rewrite suggestions, LinkedIn rewrite, 30-day plan, plus ${plan.rewritesPerReport} rewrite studio requests per report` },
               { icon: '📈', text: 'Watch your score move between versions' },
               { icon: '🗂️', text: `Each report online for ${plan.reportAccessDays} days, PDF yours to keep` },
             ].map(({ icon, text }) => (

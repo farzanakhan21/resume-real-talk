@@ -281,7 +281,7 @@ export default function App() {
                   <div className="lp-form-confirmed">
                     <span className="lp-form-confirmed__icon">↻</span>
                     <div>
-                      <p className="lp-form-confirmed__title">Get roasted. Make changes. Get roasted again.</p>
+                      <p className="lp-form-confirmed__title">Ready for the next version.</p>
                       <p className="lp-form-confirmed__sub">Upload your new version (or try a different target role). Your beta access covers it.</p>
                     </div>
                   </div>

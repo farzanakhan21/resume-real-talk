@@ -65,8 +65,8 @@ export default function Results({ data, isPaid, resultId, accessExpiresAt, acces
         {!bannerDismissed && (
           <div className="ai-banner no-print">
             <p className="ai-banner__text">
-              <span className="ai-banner__label">AI-generated insight</span>
-              This report is based on patterns from thousands of resumes and hiring decisions. It's a strong starting point, not a guarantee. Use it as a guide, not gospel.
+              <span className="ai-banner__label">Roast the resume. Not the human.</span>
+              An indicative assessment, written by AI and shaped by HR expertise. Check every suggestion reflects your real experience before you use it. Your score is a guide to improvement, not a measure of your professional worth.
             </p>
             <button className="ai-banner__close" onClick={() => setBannerDismissed(true)} aria-label="Dismiss">✕</button>
           </div>
@@ -124,7 +124,7 @@ export default function Results({ data, isPaid, resultId, accessExpiresAt, acces
               <div>
                 <div className="card-header__title">Top 3 Issues Working Against You</div>
                 <div className="card-header__sub">
-                  {isPaid ? 'Full breakdown below' : 'Unlock the full report to see exactly what\'s wrong and how to fix it'}
+                  {isPaid ? 'Full breakdown below' : 'Unlock the full report to see what\'s holding it back and how to fix it'}
                 </div>
               </div>
             </div>

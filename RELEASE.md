@@ -114,10 +114,10 @@ is untouched.
      works; "Find my reports" works.
    - Stripe -> Webhooks -> resend the event from your section-6 card payment -> 200.
    - One existing customer's legacy access shows in `/api/admin/metrics` (byPlan legacy).
-4. If any live check fails: application rollback (section 9), then decide.
+4. If any live check fails: application rollback (section 8), then decide.
 5. Turn auto-assign back ON (or leave it off and promote each release manually).
 
-## 9. Rollback
+## 8. Rollback
 - **Application (preferred, seconds):** Vercel -> Deployments -> the previous production deployment
   (commit cd2058c) -> ... -> Instant Rollback. The old code works on the migrated database.
   No data is changed: every report, purchase and entitlement created after the migration stays in
@@ -131,7 +131,7 @@ is untouched.
   live data (that would lose what customers did after the migration).
 - **Stripe:** nothing to roll back. No Stripe settings change in this release.
 
-## 10. After release
+## 9. After release
 - Monitoring: `/api/admin/metrics?days=30` (conversion, return rate, roasts per payer, time between
   roasts, roles, same-resume score changes, rewrite use, AI cost per customer, revenue, est. Stripe
   fees, failures), `/api/admin/flags` (review only; nothing is blocked automatically).

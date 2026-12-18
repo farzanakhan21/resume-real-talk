@@ -17,10 +17,6 @@ export default function LandingHero() {
 
         <div className="resume-stage">
           <div className="resume-card">
-            <div className="resume-badge">
-              <span className="resume-badge__dot">✓</span>
-              Analysed in 8 seconds
-            </div>
 
             <div className="resume-head">
               <div className="resume-avatar" />

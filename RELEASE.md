@@ -1,52 +1,112 @@
-# Release runbook - fix/paywall-access (Phase 1)
+# Release runbook - fix/paywall-access
 
 Written for a non-technical founder. Do the steps in order. Nothing here is done
 for you: every step that touches production needs you to click it.
 
-## 0. Before anything: read-only customer investigation (Supabase)
+**Scope is frozen.** Anything not in the first four groups below waits until after release.
 
-Supabase dashboard -> your project -> **SQL Editor** -> **New query** -> paste ONE
-query -> **Run**. These only read data. Export each result (Download CSV) and keep it.
+## Status
 
-**Q1. Paid reports and whether they have everything that was promised**
+### Completed and tested (branch only, nothing deployed)
+- Paywall: unpaid viewers never receive paid content (server-side redaction).
+- Beta plan: $29.99 AUD one-time, 30 days unlimited full roasts, 5/hour, 10/day, one at a time,
+  15 rewrites per report, 90 days online per paid report (from generation or unlocking), PDF kept.
+- Purchases recorded with a snapshot of what was bought; later plan or Terms changes can't reduce it.
+- Existing payers: complimentary 30 days from the release migration (backfill runs exactly once).
+- Email ownership: paying never signs anyone in. Account features (repeat roasts, report history,
+  unlocking a report with beta access) need a 6-digit emailed code: random, stored hashed, 10 min,
+  single use, 5 attempts, newest code only, 3 sends per 15 min. The code always goes to the
+  report owner's email, never to an address typed by the visitor.
+- A report link opens that one report only; history and other reports need the code (tested).
+- Figure guard: suggested wording may reuse any figure from the resume; invented ones become
+  descriptive placeholders like [add % reduction in turnover].
+- Data minimisation: identity fingerprint removed. Career details, IP code, similarity code and
+  resume figures are deleted with the report; flags after 12 months; free-roast records after
+  24 months; sign-in codes and rate counters within 1-2 days. Emails removed from server logs.
+- Analytics: no report IDs, payment IDs, emails or query strings (except utm_*) reach Google
+  Analytics; purchase event carries no transaction ID; referrer limited to the site origin.
+- "Analysed in 8 seconds" removed (no supporting data).
+- Price lock: checkout refuses unless Stripe's price is 2999 AUD one-time.
+- Staging isolation (refuses live Stripe keys, allow-listed [STAGING] email, staging-labelled DB).
+- Metrics: free-to-paid conversion, return rate, roasts per payer, hours between roasts, roles,
+  same-resume score changes, rewrite usage, AI cost per customer, revenue, est. Stripe fees,
+  failed and stuck roasts, unusual-usage flags.
+- Remediation: `scripts/reconcile.mjs` (tested on synthetic data) + admin remediate/resend.
+- Backup and rollback scripts (tested on a local copy of the schema).
+- Tests: `npm test` (API, database adapter, comparisons, reconciliation).
+
+### Awaiting your approval
+- Release copy doc (privacy, terms, refund wording, FAQ, emails) - and legal review of the flagged clauses.
+- Remediation list actions (each re-run, resend, contact or refund) - see section 0.
+- The 22 Jan 2027 deletion risk (section 0, step 4): release before you travel, or a one-line hotfix.
+- `RETENTION_ENABLED` and `RESUME_PDF_DELETION` settings (section 7).
+- Confirming processor settings only you can see: Supabase region, Stripe data retention,
+  Google Analytics data retention (set to 2 months) and enhanced measurement (turn OFF
+  "page changes based on browser history events").
+
+### Awaiting staging verification
+- The full preview journey in section 6, on a phone and a laptop, with a real Stripe test payment.
+- Staging health check: isolation "staging", stripeMode "test", staging database host, price matches.
+
+### Required before production release
+- Remediation list produced and every "before travel" row actioned or decided.
+- Backup taken (scripts/backup-before-release.sql) and rollback path read.
+- Production env vars: SESSION_SECRET, CRON_SECRET, EXPECTED_PRICE_CENTS=2999, EXPECTED_CURRENCY=aud.
+- Migration run on release day, then merge, then health check, then one real purchase with a 100% promo code.
+
+### Post-release improvements (not in this release)
+- Premium redesign (backlog). The unfinished rebrand stays unmerged.
+- Any new analytics, plan changes after beta, automated customer emails for remediation.
+
+## 0. Existing customers: remediation list (do this BEFORE you travel)
+
+Read-only. Nothing is changed in Stripe or Supabase. About 20 minutes.
+
+**Step 1 - export the report records (no resume or report content, just yes/no answers).**
+Supabase -> your production project -> **SQL Editor** -> **New query** -> paste -> **Run** ->
+**Download CSV** -> save as `supabase-reports.csv`.
 ```sql
-select email, date, result_id,
-       results_data ? 'linkedInRewrite'                     as has_linkedin_rewrite,
-       results_data ? 'thirtyDayPlan'                       as has_30_day_plan,
-       jsonb_array_length(results_data->'rewriteSuggestions') as rewrite_count,
-       resume_url is not null                               as resume_still_stored,
+-- R1: one row per report, booleans only
+select result_id, email, date, is_paid,
+       results_data is not null                                      as has_report,
+       coalesce(results_data ? 'linkedInRewrite', false)             as has_linkedin_rewrite,
+       coalesce(results_data ? 'thirtyDayPlan', false)               as has_30_day_plan,
+       coalesce(jsonb_array_length(results_data->'rewriteSuggestions'), 0) as rewrite_count,
+       resume_url is not null                                        as resume_still_stored,
        resume_expires_at
-from analyses where is_paid = true order by date;
-```
-Any row with `false` / fewer than 5 rewrites = a customer who paid and didn't get everything.
-
-**Q2. Paying customers who were later served free reports (lost access)**
-```sql
-select a.email, a.date, a.is_paid
-from analyses a
-where a.email in (select email from analyses where is_paid)
-order by a.email, a.date;
-```
-A `false` row AFTER a `true` row for the same email = they paid, came back, and got the free version.
-
-**Q3. Free tier reuse (how much free AI you've paid for)**
-```sql
-select email, count(*) as free_reports from analyses
-where coalesce(is_paid,false) = false group by email having count(*) > 1 order by 2 desc;
+from analyses order by date;
 ```
 
-**Q4. Reports that were never saved properly**
-```sql
-select email, date, is_paid from analyses where results_data is null order by date;
-```
+**Step 2 - export Stripe payments.** Stripe (live mode) -> **Payments** -> filter: **All**
+(include refunded) -> **Export** -> date range **All time** -> columns **All** -> save as
+`stripe-payments.csv`.
 
-**Stripe (payments that never got marked paid, and duplicates)**
-Stripe dashboard -> **Payments** -> filter **Succeeded** -> **Export** (CSV, include email).
-Compare the emails with Q1. Anyone in Stripe but not in Q1 paid and was never marked paid
-(HANDOFF.md already mentions 3 of these). Two payments from one email within a day = possible duplicate.
+**Step 3 - send both files to Claude** (attach them in the chat). Claude runs
+`node scripts/reconcile.mjs stripe-payments.csv supabase-reports.csv > remediation-list.csv`
+and gives you the list. Each row has: issue, email, payment, matched report, what's missing,
+whether the resume file still exists and until when, whether it can be restored, the
+recommended action and the act-by date.
+
+How matching works: the live site never stored Stripe payment IDs, so each payment is matched
+to that email's latest report created before the payment (that is exactly the report the live
+site marked as paid). If an ID is ever present on both sides, it is used first. Rows marked
+"unrecognised payment" are the ones email matching couldn't explain - check those by hand.
+
+Issues it finds: unrecognised payments, paid but never marked paid, paid without all
+deliverables, possible duplicate payments, paid customers later shown a free report, reports
+marked paid with no payment (100% promo codes), failed or unsaved reports, and resume files
+nearing deletion.
+
+**Step 4 - the deletion deadline.** The LIVE site deletes each resume file 90 days after upload.
+The first files (uploaded 24 Oct) go on **22 Jan 2027**, while you're away. Those files are the
+only way to restore missing deliverables without asking the customer to re-upload. Options:
+- **Recommended: release before you travel.** The new code never deletes files unless you
+  switch it on, so releasing stops the clock.
+- If release slips: approve a one-line production hotfix that switches off the live deletion
+  (no other change). Claude prepares it; you approve the deploy.
 
 Failed generations before this release were not recorded anywhere, so they can't be listed.
-From this release, failures are saved with `status = 'failed'` and shown in the admin remediation report.
+From this release, failures are saved with `status = 'failed'` and appear in the admin metrics.
 
 ## 1. Check the Stripe webhook (dashboard, read-only)
 Stripe -> **Developers** -> **Webhooks**. You should see an endpoint
@@ -120,18 +180,27 @@ pre-release customer table from the backup and keeps the post-release copy along
 - `POST /api/admin/resend-report/<resultId>` re-sends a customer's paid email. Customer
   communication - only after you approve the wording.
 
-## 6. Preview test script (Stripe test mode)
-Card `4242 4242 4242 4242`, any future date, any CVC.
-1. Free roast with a new email -> only score/issues visible, report emailed with a link.
-2. Same email again -> paywall.
-3. Open the emailed link in a different browser/phone -> upgrade -> pay -> full report,
-   LinkedIn rewrite, 30-day plan, 5 rewrites, PDF downloads, paid email has PDF + link.
-4. Paywall -> pay by email -> upload -> full report. Upload again -> another full report
-   (unlimited). On the report: "Roast another version" and "Your roasts" score history.
-5b. Open a private window, roast with the same paid email -> you're asked for a 6-digit
-   code -> it arrives by email -> enter it -> full report. Wrong code is rejected.
-5. "Find my reports" in the footer -> links arrive.
-6. Stripe -> Webhooks (test mode) -> deliveries show 200.
+## 6. Preview test script (Stripe test mode) - the full journey
+Card `4242 4242 4242 4242`, any future date, any CVC. Do it once on a laptop and once on a phone.
+1. **Free roast** with a new allow-listed email -> score and top issues only; email arrives with a link.
+2. **Paid upgrade from the report** -> pay -> full report shows straight away -> a code email
+   arrives -> enter it -> "unlimited" is now on for this device.
+3. **Deliverables:** detailed recommendations, LinkedIn rewrite, 30-day plan, 5 rewrites,
+   rewrite studio (15 requests, invented figures become [add ...] placeholders), PDF download.
+4. **Paid email** has the PDF attached and the report link.
+5. **Returning access:** open the link in a private window -> report opens; "Your roasts" asks
+   for a code before showing history. "Find my reports" emails the links.
+6. **Repeat roasts:** "Roast another version" -> full report, no charge -> score history shows
+   the change only for the same resume and role ("new role" / "new resume" labels otherwise).
+7. **Paying with someone else's email:** pay with email A in a fresh browser -> you are NOT
+   signed in as A until A's code is entered.
+8. **Failed generation recovery:** Claude can force a failure on staging -> roast is marked
+   failed, doesn't count, and you can roast again.
+9. **Access expiry:** Claude sets a staging purchase's dates back -> unlimited ends, reports
+   older than 90 days show the expired message, PDF already downloaded still opens.
+10. **Pricing and copy:** paywall shows $29.99 AUD (from Stripe), no $79, fair-use line, no
+    "8 seconds"; Privacy, Terms and FAQ match the approved copy doc.
+11. **Stripe test webhooks** -> deliveries show 200. Staging emails all start with [STAGING].
 
 ## 7. Decisions waiting on you
 - **Retention (approved in principle, NOT enabled):** free 30 days, paid 90 days from generation.

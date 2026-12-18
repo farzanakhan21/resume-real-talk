@@ -31,32 +31,32 @@ export default function PrivacyPage({ onNavigate }) {
               <li><strong>Your resume</strong> - we read the text from your PDF to write your report. We do not keep the file</li>
               <li><strong>Your report</strong> - the analysis we generate, which can quote parts of your resume</li>
               <li><strong>Payment details</strong> - handled by Stripe. We see the amount, date and any promo code, never your card number</li>
-              <li><strong>Usage data</strong> - Google Analytics records how the site is used (pages viewed, device, approximate location). We never send your resume, report, scores or target role to Google Analytics</li>
-              <li><strong>Usage records</strong> - for each roast: the date, target role, score, AI processing cost, a scrambled code of your network address, a scrambled code made from the top of your resume (normally your name), and a scrambled similarity code of the resume text. The codes can't be turned back into your address or name. We use them to spot shared accounts and bulk use, to show score changes only between versions of the same resume, and to understand how people use the beta</li>
+              <li><strong>Usage records</strong> - for each roast: the date, target role, scores and AI processing cost, plus three things we use to keep the beta fair and accurate: a one-way scrambled code of your network address, a similarity code of your resume text (so we only compare scores between versions of the same resume, and can spot one paid account being used for many different people), and the numbers and figures that appear in your resume (so suggested wording only uses figures you gave us). Unusual patterns are reviewed by a person, never decided automatically</li>
+              <li><strong>Website analytics</strong> - Google Analytics records how the site is used (pages viewed, device, approximate location). Report links, payment references, email addresses and query strings are removed before anything is sent, and we never send your resume, report, scores or target role</li>
             </ul>
           </div>
 
           <div className="lp-terms__section">
             <h2>2. How we use it</h2>
             <ul>
-              <li>To write and deliver your report, and to let you open it again from your unique link</li>
+              <li>To write and deliver your report, and to let you open it again from your link</li>
               <li>To enforce one free roast per email address and to give paying customers what they bought</li>
-              <li>To prevent abuse and keep the beta fair (rate limits by IP address, and the usage records above). Unusual patterns are reviewed by a person, never decided automatically</li>
-              <li>To confirm it's you before a paid roast on a new device (we email a one-time code, which we store only in scrambled form and which expires after 10 minutes)</li>
-              <li>To send marketing emails, <strong>only if you tick the opt-in box</strong>. You can unsubscribe from any marketing email</li>
+              <li>To prevent abuse and keep the beta fair (rate limits and the usage records above)</li>
+              <li>To confirm you own the email address before we switch on account features such as repeat roasts or report history. Paying alone doesn't do this - we email you a one-time code, stored only in scrambled form, which expires after 10 minutes</li>
+              <li>To send marketing emails, <strong>only if you tick the opt-in box</strong>. It's optional, unticked by default, and not needed to use the service. You can unsubscribe from any marketing email</li>
             </ul>
             <p>We never sell your data, and we don't use it for advertising.</p>
           </div>
 
           <div className="lp-terms__section">
             <h2>3. Who processes it for us</h2>
-            <p>We use these service providers to run Roast My Resume. Some are based overseas (mainly the United States), so your information may be stored or processed outside Australia.</p>
+            <p>We use these service providers to run Roast My Resume. Most are based overseas (mainly the United States), so your information will be processed, and may be stored, outside Australia.</p>
             <ul>
-              <li><strong>Anthropic</strong> - AI that writes your report from your resume text</li>
+              <li><strong>Anthropic</strong> - AI that writes your report from your resume text. Anthropic doesn't use it to train its models and, under its standard terms, deletes it within 30 days unless the law or a safety review requires otherwise</li>
               <li><strong>Supabase</strong> - database where your report and account details are stored</li>
-              <li><strong>Vercel</strong> - website and server hosting</li>
-              <li><strong>Stripe</strong> - payment processing</li>
-              <li><strong>Resend</strong> - sending emails (and our marketing list, if you opt in)</li>
+              <li><strong>Vercel</strong> - website and server hosting. Server logs are kept for a short period</li>
+              <li><strong>Stripe</strong> - payment processing. Stripe keeps payment records as required by financial regulations</li>
+              <li><strong>Resend</strong> - sending emails (and our marketing list, if you opt in). Copies of sent emails are kept for 30 days</li>
               <li><strong>Google Analytics</strong> - website usage statistics</li>
             </ul>
           </div>
@@ -64,13 +64,17 @@ export default function PrivacyPage({ onNavigate }) {
           <div className="lp-terms__section">
             <h2>4. How long we keep it</h2>
             <ul>
-              <li><strong>Resume file</strong> - not kept. Resume files uploaded before our December 2026 update are kept only while we check that every past customer received their full report, then deleted - by 31 March 2027 at the latest</li>
+              <li><strong>Resume file</strong> - not kept</li>
               <li><strong>Free reports</strong> - available for 30 days after your roast, then deleted</li>
-              <li><strong>Paid reports</strong> - online for 90 days from when each one is generated, then deleted. Your PDF copy is yours to keep</li>
-              <li><strong>Our December 2026 changeover</strong> - before automatic deletion starts, we're checking that every past customer received their full report. Deletion of older reports and files starts once that check is done, by 31 March 2027 at the latest. Until then, expired reports can't be opened</li>
-              <li><strong>Usage records and purchase details</strong> - kept for as long as needed to run and account for the service, then deleted or anonymised. You can ask us to delete them sooner unless the law requires us to keep payment records</li>
-              <li><strong>Email address and basic record</strong> (date, target role, industry, whether you paid) - kept so the free roast can't be reused and so we have a record of purchases, until you ask us to delete it. We may need to keep payment records for longer where the law requires it</li>
+              <li><strong>Paid reports</strong> - online for 90 days from when each one is generated or unlocked, then deleted. Your PDF copy is yours to keep</li>
+              <li><strong>Career details and fairness codes</strong> - your target role, industry, situation, timeframe, network-address code, similarity code and resume figures are deleted together with the report they belong to</li>
+              <li><strong>Records of unusual activity</strong> - deleted after 12 months</li>
+              <li><strong>Sign-in codes and rate-limit counters</strong> - deleted within 1-2 days</li>
+              <li><strong>Basic record of a free roast</strong> (email, date and scores, with no report or resume content) - kept so the free roast can't be reused, then deleted after 24 months</li>
+              <li><strong>Purchase records</strong> (email, amount, date and what was bought) - kept for 5 years for tax and accounting purposes</li>
+              <li><strong>Our December 2026 changeover</strong> - before our update, resume files were kept for 90 days. We're holding older files, reports and usage records only while we check that every past customer received their full report, then deleting them on the schedule above - by 31 March 2027 at the latest. Expired reports can't be opened in the meantime</li>
             </ul>
+            <p>You can ask us to delete your information sooner, except where the law requires us to keep it.</p>
           </div>
 
           <div className="lp-terms__section">
@@ -80,7 +84,7 @@ export default function PrivacyPage({ onNavigate }) {
 
           <div className="lp-terms__section">
             <h2>6. Security</h2>
-            <p>Data is encrypted in transit, our database is not publicly accessible, and report links are long random codes that can't be guessed. Anyone you share your report link with can open it, so treat it like a password.</p>
+            <p>We take reasonable steps to protect your information: data is encrypted in transit, our database is not publicly accessible, and report links are long random codes. No system is completely secure, though. Anyone who has your report link can open that report, so share it only with people you trust. Your other reports and account history need an emailed code.</p>
           </div>
 
           <div className="lp-terms__section">

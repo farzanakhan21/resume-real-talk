@@ -41,7 +41,7 @@ export default function TermsPage({ onNavigate }) {
             <p>How we collect, use, store and delete your personal information is set out in our <a href="/privacy">Privacy Policy</a>. In short:</p>
             <ul>
               <li>Your resume text is used only to generate your analysis. We do not keep the resume file</li>
-              <li>Free reports are available for 30 days. Paid reports are available for 90 days from when they are generated</li>
+              <li>Free reports are available for 30 days. Paid reports are available for 90 days from when they are generated or unlocked</li>
               <li>Your email address is used to deliver your results and anything about your purchase. Marketing emails are only sent if you opt in</li>
               <li>We never sell your data</li>
             </ul>
@@ -61,7 +61,7 @@ export default function TermsPage({ onNavigate }) {
               <li>On a new device we may email you a 6-digit code to confirm it is you before running a paid roast</li>
               <li>If an analysis fails to generate, it does not count</li>
               <li>The beta offer and pricing may change for future purchases. Changes never reduce what you have already bought</li>
-              <li>If your report does not arrive, is missing sections, or is not as described, contact <a href="mailto:farzana@noturregularhr.com">farzana@noturregularhr.com</a> and we will fix it, re-run it or refund you</li>
+              <li>If your report does not arrive, is missing sections, or is not as described, contact <a href="mailto:farzana@noturregularhr.com">farzana@noturregularhr.com</a> and we will put it right. Depending on the problem, that may be a fix, a fresh roast or a refund - and where the problem is major, you can choose a refund</li>
               <li>Nothing in these terms excludes, restricts or modifies any right or remedy you have under the Australian Consumer Law</li>
             </ul>
           </div>
@@ -81,12 +81,12 @@ export default function TermsPage({ onNavigate }) {
 
           <div className="lp-terms__section">
             <h2>8. Limitation of Liability</h2>
-            <p>To the fullest extent permitted by law, NURHR is not liable for any direct, indirect, or consequential loss arising from use of this service, reliance on results, or any employment or career decisions made based on the analysis provided.</p>
+            <p>To the fullest extent permitted by law, NURHR is not liable for any direct, indirect, or consequential loss arising from use of this service, reliance on results, or any employment or career decisions made based on the analysis provided. Nothing in this clause limits any right or remedy you have under the Australian Consumer Law.</p>
           </div>
 
           <div className="lp-terms__section">
             <h2>9. Changes to These Terms</h2>
-            <p>We may update these terms at any time. The date at the top of this page reflects the most recent update. Continued use of the service following any changes constitutes acceptance of the updated terms.</p>
+            <p>We may update these terms from time to time, and the date at the top of this page shows the latest version. Changes apply to purchases made after the update. They never reduce what you have already bought - each purchase keeps the access, roasts and report periods that applied when you paid.</p>
           </div>
 
           <div className="lp-terms__section">

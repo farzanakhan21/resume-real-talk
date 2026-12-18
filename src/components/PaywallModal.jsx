@@ -89,7 +89,7 @@ export default function PaywallModal({ email, onClose, onUpgrade, loading, onFin
             One-time payment · No subscription · Secure checkout via Stripe · Fair use: up to {plan.paceLimits.perHour} roasts an hour and {plan.paceLimits.perDay} a day, one at a time
           </p>
           <p style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', marginTop: '0.35rem' }}>
-            Beta offer - it may change after beta, but what you buy stays yours. Something not right with your report? Email farzana@noturregularhr.com and we'll fix it, re-run it or refund you.
+            Beta offer - it may change after beta, but what you buy stays yours. Something not right with your report? Email farzana@noturregularhr.com and we'll put it right - including a refund where that's your right.
           </p>
           {onFindReports && (
             <p style={{ fontSize: '0.75rem', marginTop: '0.5rem' }}>

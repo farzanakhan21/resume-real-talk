@@ -26,9 +26,10 @@ alter table analyses add column if not exists ai_input_tokens integer;
 alter table analyses add column if not exists ai_output_tokens integer;
 alter table analyses add column if not exists ai_cost_micros bigint not null default 0;      -- USD millionths
 alter table analyses add column if not exists rewrite_cost_micros bigint not null default 0;
--- fair-use signals: keyed one-way hashes, not reversible without the server secret
-alter table analyses add column if not exists doc_fingerprint text;
+-- fair-use signal: keyed one-way hash of the network (cleared with the report)
 alter table analyses add column if not exists ip_hash text;
+-- figures that appear in the resume (e.g. 35%, $2M) so suggested wording can reuse them, never invent them
+alter table analyses add column if not exists resume_figures jsonb;
 -- score comparability: normalised role + similarity hash (keyed, not reversible)
 alter table analyses add column if not exists role_key text;
 alter table analyses add column if not exists doc_simhash text;
@@ -67,7 +68,7 @@ create table if not exists usage_flags (
   created_at timestamptz not null default now(),
   purchase_id uuid,
   email text,
-  kind text not null,          -- multiple_people | many_locations | high_volume | high_cost | daily_spend
+  kind text not null,          -- many_different_resumes | many_locations | high_volume | high_cost | daily_spend
   detail jsonb,
   reviewed_at timestamptz,
   review_note text

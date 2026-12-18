@@ -32,7 +32,7 @@ const GENERAL = [
   },
   {
     q: 'How long can I access my reports?',
-    a: "Each full report stays online for 90 days from when it was generated - open it on any device from the link we email you, or use 'Find my reports'. The PDF is yours to keep forever.",
+    a: "Each full report stays online for 90 days from when it was generated or unlocked - open it on any device from the link we email you, or use 'Find my reports'. The PDF is yours to keep forever.",
   },
   {
     q: 'Is unlimited roasting permanent?',
@@ -63,7 +63,7 @@ const PRIVACY_LEGAL = [
   },
   {
     q: 'What is your refund policy?',
-    a: "If something goes wrong - your report doesn't arrive, it's missing sections, or it isn't what we described - email farzana@noturregularhr.com and we'll fix it, re-run it or refund you. A failed roast never uses up your purchase. Nothing here limits your rights under the Australian Consumer Law.",
+    a: "If something goes wrong - your report doesn't arrive, it's missing sections, or it isn't what we described - email farzana@noturregularhr.com and we'll put it right - a fix, a fresh roast or a refund, depending on the problem. Where the problem is major, you can choose a refund. A failed roast never uses up your purchase. Nothing here limits your rights under the Australian Consumer Law.",
   },
 ]
 

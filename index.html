@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Report links are private: never send the full URL to other sites -->
+    <meta name="referrer" content="strict-origin" />
     <title>Roast My Resume | not ur regular hr</title>
     <meta name="description" content="Get your resume roasted - brutally honest, AI-powered hiring perception analysis. What recruiters actually see. What's costing you the role. How to fix it." />
     <link rel="canonical" href="https://roast.noturregularhr.com/" />
@@ -22,10 +24,29 @@
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-5HBF5NNCX4"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      window.gtag = gtag;
-      gtag('js', new Date());
-      gtag('config', 'G-5HBF5NNCX4');
+      var rawGtag = function(){dataLayer.push(arguments);};
+      // Privacy: analytics never sees report IDs, payment session IDs, emails or
+      // any query string except utm_* campaign tags.
+      window.rmrSafeUrl = function () {
+        var p = location.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id');
+        var keep = (location.search || '').slice(1).split('&').filter(function (kv) { return /^utm_[a-z]+=/i.test(kv); });
+        return location.origin + p + (keep.length ? '?' + keep.join('&') : '');
+      };
+      window.gtag = function () {
+        var args = Array.prototype.slice.call(arguments);
+        if (args[0] === 'event' || args[0] === 'config') {
+          var last = args[args.length - 1];
+          if (args.length < 3 || typeof last !== 'object' || last === null) { last = {}; args.push(last); }
+          last.page_location = window.rmrSafeUrl();
+          last.page_referrer = document.referrer ? new URL(document.referrer).origin : '';
+          if (last.page_path) last.page_path = String(last.page_path).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id').split('?')[0];
+        }
+        rawGtag('set', { page_location: window.rmrSafeUrl(), page_referrer: document.referrer ? new URL(document.referrer).origin : '' });
+        rawGtag.apply(null, args);
+      };
+      window.gtag('js', new Date());
+      window.gtag('config', 'G-5HBF5NNCX4', { send_page_view: false });
+      window.gtag('event', 'page_view');
     </script>
   </head>
   <body>

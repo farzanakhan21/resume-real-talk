@@ -39,7 +39,7 @@ export default function App() {
   const [userEmail, setUserEmail] = useState('')
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [paymentBanner, setPaymentBanner] = useState(null) // { kind: 'credit' | 'error', email }
-  const [verifyFor, setVerifyFor] = useState(null) // { email, marketingConsent } awaiting a code
+  const [verifyFor, setVerifyFor] = useState(null) // { who, reason, autoSend, then } awaiting a code
 
   const trackPageView = (path) => {
     if (typeof window.gtag === 'function') window.gtag('event', 'page_view', { page_path: path })
@@ -108,10 +108,13 @@ export default function App() {
       window.history.replaceState({}, '', '/')
       apiJson(`/api/verify-payment?session_id=${encodeURIComponent(sessionId)}`).then(async ({ json }) => {
         if (json.paid) {
-          if (typeof window.gtag === 'function') window.gtag('event', 'purchase', { currency: 'AUD', transaction_id: sessionId })
+          if (typeof window.gtag === 'function') window.gtag('event', 'purchase', { currency: 'AUD' })
           setUserEmail(json.email || '')
-          if (json.resultId && await loadResult(json.resultId, { replace: true })) return
+          // Paying doesn't prove the email is yours: confirm it once to switch on repeat roasts
+          const confirmEmail = (then) => { if (!json.signedIn && json.email) setVerifyFor({ who: { email: json.email }, reason: 'payment', autoSend: true, then }) }
+          if (json.resultId && await loadResult(json.resultId, { replace: true })) { confirmEmail(() => loadResult(json.resultId, { push: false })); return }
           setPaymentBanner({ kind: 'credit', email: json.email || '' })
+          confirmEmail(() => {})
           setTimeout(() => document.getElementById('roast-form')?.scrollIntoView({ behavior: 'smooth' }), 300)
         } else {
           setPaymentBanner({ kind: 'error' })
@@ -178,7 +181,7 @@ export default function App() {
       }
       if (json.verifyEmail) {
         setView('home')
-        setVerifyFor({ email, marketingConsent })
+        setVerifyFor({ who: { email }, reason: 'roast', autoSend: false, then: () => handleEmailSubmit(email, marketingConsent) })
         return
       }
       if (!ok || !json.success) throw new Error(json.error || 'Analysis failed. Please try again.')
@@ -210,6 +213,10 @@ export default function App() {
     })
     if (json.url) { window.location.href = json.url; return null }
     setCheckoutLoading(false)
+    if (json.verifyEmail && json.resultId) {
+      setVerifyFor({ who: { resultId: json.resultId, maskedEmail: json.maskedEmail }, reason: 'unlock', autoSend: true, then: () => handleUpgrade(promoCode) })
+      return null
+    }
     if (json.alreadyPaid) {
       setPaywallOpen(false)
       if (json.resultId) { await loadResult(json.resultId, { push: false }); return null }
@@ -358,9 +365,11 @@ export default function App() {
       <AnimatePresence>
         {verifyFor && (
           <VerifyCodeModal
-            email={verifyFor.email}
+            who={verifyFor.who}
+            reason={verifyFor.reason}
+            autoSend={verifyFor.autoSend}
             onClose={() => setVerifyFor(null)}
-            onVerified={() => { const v = verifyFor; setVerifyFor(null); handleEmailSubmit(v.email, v.marketingConsent) }}
+            onVerified={() => { const v = verifyFor; setVerifyFor(null); v.then?.() }}
           />
         )}
       </AnimatePresence>

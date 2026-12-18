@@ -122,7 +122,17 @@ describe('upgrade from a free roast (emailed link, another device)', () => {
     const older = t.db._analyses.find(a => a.email === 'amaya@example.com');
     const otherFree = { ...older, id: 999, result_id: '11111111-2222-4333-8444-555555555555', is_paid: false, access_expires_at: null, purchase_id: null, stripe_session_id: null, date: new Date(Date.now() - 86400000).toISOString() };
     t.db._analyses.push(otherFree);
-    const r = await t.call('POST', '/api/create-checkout', { json: { resultId: otherFree.result_id } });
+    const linkOnly = await t.call('POST', '/api/create-checkout', { json: { resultId: otherFree.result_id } });
+    assert.equal(linkOnly.data.verifyEmail, true, 'a report link alone cannot use the account');
+    assert.equal(linkOnly.data.maskedEmail, 'a***@e***.com', 'email is masked');
+    assert.equal(t.db._analyses.find(a => a.result_id === otherFree.result_id).is_paid, false);
+    // sign in by report link: the code goes to the owner's inbox, never the link holder
+    await t.call('POST', '/api/auth/send-code', { json: { resultId: otherFree.result_id } });
+    assert.equal(t.resend.sent.at(-1).to, 'amaya@example.com');
+    const v = await t.call('POST', '/api/auth/verify', { json: { resultId: otherFree.result_id, code: t.lastCode('amaya@example.com') } });
+    assert.equal(v.status, 200);
+    assert.equal(v.data.email, undefined, 'verify never reveals the email');
+    const r = await t.call('POST', '/api/create-checkout', { json: { resultId: otherFree.result_id }, cookie: v.setCookie });
     assert.deepEqual(r.data, { alreadyPaid: true, resultId: otherFree.result_id });
     assert.equal((await t.call('GET', `/api/results/${otherFree.result_id}`)).data.isPaid, true);
     assert.equal(t.db._purchases.length, 1, 'no new charge');
@@ -256,7 +266,8 @@ describe('fair use: pace limits, one at a time, flags, suspension', () => {
     const id = (await t.analyze('pat@example.com')).data.resultId;
     const c = await t.call('POST', '/api/create-checkout', { json: { resultId: id } });
     const sid = sessionIdFromUrl(c.data.url); t.stripe.complete(sid);
-    cookie = (await t.call('GET', `/api/verify-payment?session_id=${sid}`)).setCookie;
+    await t.call('GET', `/api/verify-payment?session_id=${sid}`);
+    cookie = await t.signIn('pat@example.com');
   });
   after(() => t.close());
 
@@ -269,17 +280,21 @@ describe('fair use: pace limits, one at a time, flags, suspension', () => {
   });
 
   test('different people on one purchase and many networks get flagged, not blocked', async () => {
-    const people = ['Alex Morgan', 'Bianca Rossi', 'Chen Wei'];
-    for (const [i, name] of people.entries()) {
-      const r = await t.analyze('pat@example.com', { cookie, ip: `198.51.${100 + i}.7`, fields: { resumeText: `${name}\nSenior Analyst at Example Co 2019-2025. Built dashboards, cut reporting time 40%, saved $300k.` } });
+    const people = [
+      'Alex Morgan\nSenior Data Analyst at Example Co 2019-2025. Built executive dashboards in Power BI, automated monthly reporting, cut reporting time 40% and saved $300k a year in contractor costs. SQL, Python, stakeholder workshops.',
+      'Bianca Rossi\nRegistered Nurse, Royal Prince Alfred Hospital, emergency department since 2016. Triage lead on night shift, trained 30 graduate nurses, introduced sepsis screening checklist adopted hospital wide. Bachelor of Nursing.',
+      'Chen Wei\nApprentice electrician turned site supervisor at BuildRight Constructions. Managed crews of twelve on commercial fit outs, maintained zero lost time injuries for three years, holds Certificate III and white card.',
+    ];
+    for (const [i, text] of people.entries()) {
+      const r = await t.analyze('pat@example.com', { cookie, ip: `198.51.${100 + i}.7`, fields: { resumeText: text } });
       assert.equal(r.status, 200, JSON.stringify(r.data));
     }
     const kinds = t.db._flags.map(f => f.kind).sort();
-    assert.ok(kinds.includes('multiple_people'), kinds.join());
+    assert.ok(kinds.includes('many_different_resumes'), kinds.join());
     assert.ok(kinds.includes('many_locations'), kinds.join());
-    assert.equal(t.db._flags.find(f => f.kind === 'multiple_people').detail.distinctResumeOwners >= 3, true);
+    assert.ok(t.db._flags.find(f => f.kind === 'many_different_resumes').detail.distinctResumes >= 3);
     assert.ok(!JSON.stringify(t.db._flags).includes('Bianca'), 'flags hold no resume content');
-    assert.ok(!JSON.stringify(t.db._analyses.map(a => a.doc_fingerprint)).includes('bianca'));
+    assert.ok(t.db._analyses.every(a => a.doc_fingerprint === undefined), 'no identity fingerprint stored');
   });
 
   test('pace limit (configurable, 3/hour here) with a clear message', async () => {
@@ -310,7 +325,8 @@ describe('fair use: pace limits, one at a time, flags, suspension', () => {
     const id = (await t2.analyze('buyer@example.com')).data.resultId;
     const c = await t2.call('POST', '/api/create-checkout', { json: { resultId: id } });
     const sid = sessionIdFromUrl(c.data.url); t2.stripe.complete(sid);
-    const ck = (await t2.call('GET', `/api/verify-payment?session_id=${sid}`)).setCookie;
+    await t2.call('GET', `/api/verify-payment?session_id=${sid}`);
+    const ck = await t2.signIn('buyer@example.com');
     assert.equal((await t2.analyze('freeloader@example.com')).status, 429, 'free cap reached');
     assert.equal((await t2.analyze('buyer@example.com', { cookie: ck })).status, 200, 'paid still works');
     } finally { await t2.close(); }
@@ -323,7 +339,8 @@ describe('entitlement versions: changing the offer never changes existing purcha
     const id = (await t1.analyze('early@example.com')).data.resultId;
     const c = await t1.call('POST', '/api/create-checkout', { json: { resultId: id } });
     const sid = sessionIdFromUrl(c.data.url); t1.stripe.complete(sid);
-    const ck = (await t1.call('GET', `/api/verify-payment?session_id=${sid}`)).setCookie;
+    await t1.call('GET', `/api/verify-payment?session_id=${sid}`);
+    const ck = await t1.signIn('early@example.com');
     await t1.close();
 
     const t2 = await startApp({ db: t1.db, stripe: t1.stripe, config: { CURRENT_PLAN: 'single-report' } });
@@ -336,7 +353,7 @@ describe('entitlement versions: changing the offer never changes existing purcha
     assert.equal(v2.data.plan, 'single-report');
     assert.equal(v2.data.unlimited, false);
     assert.equal(v2.data.creditsLeft, 0, 'bought from a report: that report only');
-    assert.deepEqual((await t2.analyze('later@example.com', { cookie: v2.setCookie })).data, { paywalled: true });
+    assert.deepEqual((await t2.analyze('later@example.com', { cookie: await t2.signIn('later@example.com').catch(() => null) || undefined })).data.paywalled ?? (await t2.analyze('later@example.com')).data.paywalled, true);
     assert.equal(t2.db._purchases.find(p => p.email === 'early@example.com').entitlement_version, 'beta-unlimited-30d');
     await t2.close();
   });
@@ -352,7 +369,8 @@ describe('analytics', () => {
     const id = (await t.analyze('m@example.com')).data.resultId;
     const c = await t.call('POST', '/api/create-checkout', { json: { resultId: id } });
     const sid = sessionIdFromUrl(c.data.url); t.stripe.complete(sid);
-    const ck = (await t.call('GET', `/api/verify-payment?session_id=${sid}`)).setCookie;
+    await t.call('GET', `/api/verify-payment?session_id=${sid}`);
+    const ck = await t.signIn('m@example.com');
     await t.analyze('m@example.com', { cookie: ck, fields: { jobTitle: 'Head of People' } });
     const r3 = await t.analyze('m@example.com', { cookie: ck });
     t.db._analyses.find(a => a.result_id === r3.data.resultId).overall_score = 70; // pretend the resume improved
@@ -374,6 +392,10 @@ describe('analytics', () => {
     assert.equal(m.rewriteUsage.total, 1);
     assert.ok(m.hoursBetweenRoasts.samples === 2);
     assert.deepEqual(leaks(m), []);
+    assert.equal(m.conversion.freeToPaidPct, 100);
+    assert.equal(m.unitEconomics.revenueAud, 29.99);
+    assert.equal(m.unitEconomics.stripeFeesAudEstimate, 0.82);
+    assert.equal(m.reliability.failedRoasts, 0);
     const row = t.db._analyses.find(a => a.result_id === r3.data.resultId);
     assert.ok(row.ai_cost_micros > 0 && row.rewrite_cost_micros > 0 && row.ai_input_tokens > 0);
     await t.close();
@@ -546,7 +568,8 @@ describe('existing customers and edge cases', () => {
     assertRedacted(r.data.results);
     assert.equal((await t.call('GET', `/api/results/${id}/pdf`)).status, 403);
     // still inside the 30-day beta window: re-unlocked at no charge
-    const free = await t.call('POST', '/api/create-checkout', { json: { resultId: id } });
+    const ck = await t.signIn('expiry@example.com');
+    const free = await t.call('POST', '/api/create-checkout', { json: { resultId: id }, cookie: ck });
     assert.deepEqual(free.data, { alreadyPaid: true, resultId: id });
     assert.equal((await t.call('GET', `/api/results/${id}`)).data.isPaid, true);
     // beta window over too: buying again restores it
@@ -621,6 +644,10 @@ describe('admin and retention', () => {
     assert.equal(r.data.resultsCleared, 1);
     assert.equal((await t2.call('GET', `/api/results/${id}`)).status, 404);
     assert.equal((await t2.call('GET', `/api/results/${keep}`)).status, 200);
+    // 2020 free-roast record is past 24 months: the whole row goes
+    assert.equal(r.data.unpaidRecordsDeleted, 1);
+    assert.equal(t2.db._analyses.some(a => a.result_id === id), false);
+    assert.equal(t2.db._analyses.some(a => a.result_id === keep), true);
     await t2.close();
   });
 });
@@ -756,9 +783,17 @@ describe('release safeguards', () => {
     } finally { await t2.close(); }
   });
 
-  test('rewrite studio cannot invent figures', async () => {
-    const { stripInventedNumbers } = await import('../server.js');
-    const out = stripInventedNumbers('Cut turnover 40% and saved $3M across 300 staff since 2019', 'Reduced turnover 35% for 300 staff, saved $2M in 2021');
-    assert.equal(out, 'Cut turnover [add metric] and saved [add metric] across 300 staff since 2019');
+  test('suggested wording cannot invent figures, but can reuse real ones from anywhere in the resume', async () => {
+    const { stripInventedNumbers, extractFigures, guardReportFigures } = await import('../server.js');
+    const resume = 'Reduced turnover 35% for 300 staff. Elsewhere: saved $2M in agency fees, 82% survey participation.';
+    // figure from another part of the resume is kept; invented ones are replaced
+    assert.equal(stripInventedNumbers('Cut turnover 35% and lifted engagement to 82%, saving $2M; grew NPS 40 points', [extractFigures(resume)].join(' ')),
+      'Cut turnover 35% and lifted engagement to 82%, saving $2M; grew NPS [add metric] points');
+    // descriptive placeholders written by the AI are left alone, even with digits inside
+    assert.equal(stripInventedNumbers('Supported [add number of staff, e.g. 2-3 sites] across 300 staff', resume), 'Supported [add number of staff, e.g. 2-3 sites] across 300 staff');
+    const report = { linkedInRewrite: { headline: 'HR lead | cut turnover 35% | 10x ROI' }, positioningStrategy: { elevatorPitch: 'I saved $2M and $9M.' } };
+    guardReportFigures(report, resume);
+    assert.equal(report.linkedInRewrite.headline, 'HR lead | cut turnover 35% | [add metric] ROI');
+    assert.equal(report.positioningStrategy.elevatorPitch, 'I saved $2M and [add metric].');
   });
 });

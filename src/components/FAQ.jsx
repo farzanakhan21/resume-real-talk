@@ -8,7 +8,7 @@ const GENERAL = [
   },
   {
     q: 'Is my resume safe?',
-    a: "We read the text of your resume to write your report, then throw the file away - we don't keep your resume. Your report is stored so you can open it from your unique link, and deleted when its time is up (30 days for free roasts, 90 days for each paid report). We never sell your data. The full details, including which services process it, are in our Privacy Policy. To have your data deleted sooner, email farzana@noturregularhr.com.",
+    a: "We read the text of your resume to write your report, then throw the file away - we don't keep your resume. Your report is available from your unique link for 30 days (free roasts) or 90 days (each paid report), then deleted. We never sell your data. The full details, including which services process it, are in our Privacy Policy. To have your data deleted sooner, email farzana@noturregularhr.com.",
   },
   {
     q: 'How accurate is the feedback?',
@@ -47,7 +47,7 @@ const GENERAL = [
 const PRIVACY_LEGAL = [
   {
     q: 'Is my resume stored or shared?',
-    a: "We don't store your resume file. Its text is sent to our AI provider (Anthropic) to write your report. The report itself is stored in our database so you can open it from your unique link, then deleted after 30 days (free roasts) or 90 days (each paid report). We use a small number of service providers to run the product - they're listed in our Privacy Policy. We never sell your data. To have it deleted sooner, email farzana@noturregularhr.com.",
+    a: "We don't store your resume file. Its text is sent to our AI provider (Anthropic) to write your report. The report itself is stored in our database so you can open it from your unique link for 30 days (free roasts) or 90 days (each paid report), then deleted. We use a small number of service providers to run the product - they're listed in our Privacy Policy. We never sell your data. To have it deleted sooner, email farzana@noturregularhr.com.",
   },
   {
     q: 'What data do you collect and what are my rights?',

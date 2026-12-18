@@ -64,14 +64,18 @@ same repo - note whether it has a domain. (One of them is probably redundant.)
 STRIPE_PRICE_ID, STRIPE_WEBHOOK_SECRET, RESEND_API_KEY, RESEND_FROM, ADMIN_PASSWORD.
 Also note which ones are ticked for **Preview** - see step 4.
 
-## 3. Test on a preview with TEST keys (needs your approval to push the branch)
-Pushing the branch makes Vercel build a preview site. Previews use the **Preview** env vars.
-If those are your LIVE Stripe keys and production Supabase, the preview would talk to real
-customer data. So, before pushing:
-1. Create a free second Supabase project (e.g. "rmr-staging"), run the migration there.
-2. In Vercel env vars, set **Preview-only** values: staging SUPABASE_URL/KEY, Stripe **test**
-   secret key + a test-mode price, a test webhook secret, CRON_SECRET.
-3. Push the branch, open the preview URL, and run the test script in section 6.
+## 3. Staging preview (isolation is enforced in code, set up in dashboards)
+A preview build does NOTHING (no AI, payments, email or database) unless the Preview
+environment has `DEPLOY_ENV=staging`. With it, the code still refuses live Stripe keys,
+emails only `EMAIL_ALLOWLIST` (subjects prefixed [STAGING]), never touches the marketing list,
+and only uses a database containing the row `rmr_environment = 'staging'`.
+Preview-only env vars (both Vercel projects): DEPLOY_ENV=staging, EMAIL_ALLOWLIST, APP_URL
+(the branch preview URL), SUPABASE_URL/SUPABASE_KEY (staging project), STRIPE_SECRET_KEY
+(sk_test_), STRIPE_PRICE_ID (test price, $29.99 AUD one-time), STRIPE_WEBHOOK_SECRET (test),
+SESSION_SECRET, CRON_SECRET, ADMIN_PASSWORD, ANTHROPIC_API_KEY, RESEND_API_KEY, RESEND_FROM.
+Staging database: run the migration, then `insert into rmr_environment (name) values ('staging');`
+Verify: log in to the preview's /admin, open /api/admin/health -> isolation "staging",
+stripeMode "test", supabaseHost = the staging project, livePrice.matchesDisplayed true.
 
 ## Backup and rollback (read before release day)
 **Backup** (2 minutes, release day, before the migration): Supabase -> SQL Editor -> paste

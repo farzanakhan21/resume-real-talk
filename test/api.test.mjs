@@ -557,6 +557,14 @@ describe('existing customers and edge cases', () => {
     assert.equal((await t.call('GET', `/api/results/${id}`)).data.isPaid, true);
   });
 
+  test('free reports stop opening after 30 days without deleting anything', async () => {
+    const id = (await t.analyze('oldfree@example.com')).data.resultId;
+    const row = t.db._analyses.find(a => a.result_id === id);
+    row.date = new Date(Date.now() - 31 * 86400000).toISOString();
+    assert.equal((await t.call('GET', `/api/results/${id}`)).status, 404);
+    assert.ok(row.results_data, 'stored copy untouched');
+  });
+
   test('legacy paid row with no access date stays paid (honoured)', async () => {
     const id = (await t.analyze('old-customer@example.com')).data.resultId;
     const row = t.db._analyses.find(a => a.result_id === id);

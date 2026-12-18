@@ -65,8 +65,9 @@ export default function PrivacyPage({ onNavigate }) {
             <h2>4. How long we keep it</h2>
             <ul>
               <li><strong>Resume file</strong> - not kept. Resume files uploaded before our December 2026 update are kept only while we check that every past customer received their full report, then deleted - by 31 March 2027 at the latest</li>
-              <li><strong>Free reports</strong> - deleted 30 days after your roast</li>
+              <li><strong>Free reports</strong> - available for 30 days after your roast, then deleted</li>
               <li><strong>Paid reports</strong> - online for 90 days from when each one is generated, then deleted. Your PDF copy is yours to keep</li>
+              <li><strong>Our December 2026 changeover</strong> - before automatic deletion starts, we're checking that every past customer received their full report. Deletion of older reports and files starts once that check is done, by 31 March 2027 at the latest. Until then, expired reports can't be opened</li>
               <li><strong>Usage records and purchase details</strong> - kept for as long as needed to run and account for the service, then deleted or anonymised. You can ask us to delete them sooner unless the law requires us to keep payment records</li>
               <li><strong>Email address and basic record</strong> (date, target role, industry, whether you paid) - kept so the free roast can't be reused and so we have a record of purchases, until you ask us to delete it. We may need to keep payment records for longer where the law requires it</li>
             </ul>

@@ -41,7 +41,7 @@ export default function TermsPage({ onNavigate }) {
             <p>How we collect, use, store and delete your personal information is set out in our <a href="/privacy">Privacy Policy</a>. In short:</p>
             <ul>
               <li>Your resume text is used only to generate your analysis. We do not keep the resume file</li>
-              <li>Free reports are stored for 30 days. Paid reports are stored for 90 days from when they are generated</li>
+              <li>Free reports are available for 30 days. Paid reports are available for 90 days from when they are generated</li>
               <li>Your email address is used to deliver your results and anything about your purchase. Marketing emails are only sent if you opt in</li>
               <li>We never sell your data</li>
             </ul>

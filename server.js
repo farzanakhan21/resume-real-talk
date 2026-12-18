@@ -626,6 +626,10 @@ ${groupKeys.map(k => '  ' + sectionMap[k]).join(',\n')}
       return null;
     }
     if (!row || row.status !== 'complete' || !row.results_data) { fail(res, 404, 'Results not found or have expired.'); return null; }
+    // Free reports are available for FREE_RESULTS_RETENTION_DAYS (non-destructive:
+    // the stored copy is only deleted by the retention job once enabled)
+    const freeAgeMs = now().getTime() - new Date(row.date).getTime();
+    if (!row.is_paid && freeAgeMs > config.FREE_RESULTS_RETENTION_DAYS * DAY_MS) { fail(res, 404, 'Results not found or have expired.'); return null; }
     return row;
   }
 

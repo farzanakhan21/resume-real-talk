@@ -12,6 +12,8 @@ py_stranger,2026-11-05 09:00:00,29.99,0.00,aud,Paid,stranger@example.com
 py_dup1,2026-11-06 09:00:00,29.99,0.00,aud,Paid,dup@example.com
 py_dup2,2026-11-06 09:03:00,29.99,0.00,aud,Paid,dup@example.com
 py_ref,2026-11-07 09:00:00,29.99,29.99,aud,Refunded,ref@example.com
+py_coach,2026-11-09 09:00:00,199.00,0.00,aud,Paid,coach@example.com
+py_coach2,2026-11-09 09:00:00,199.00,0.00,aud,Paid,ok@example.com
 `;
 const reports = `result_id,email,date,is_paid,has_report,has_linkedin_rewrite,has_30_day_plan,rewrite_count,resume_still_stored,resume_expires_at
 r_ok,ok@example.com,2026-11-01T10:00:00Z,true,true,true,true,5,true,2027-01-30T10:00:00Z
@@ -32,6 +34,7 @@ test('reconciliation finds every kind of problem without touching anything', () 
   const by = (issue) => out.filter(i => i.issue === issue);
 
   assert.deepEqual(by('unrecognised payment').map(i => i.payment_id), ['py_stranger']);
+  assert.deepEqual(by('other service (not Roast My Resume)').map(i => i.payment_id).sort(), ['py_coach', 'py_coach2']);
   assert.deepEqual(by('paid but never marked paid').map(i => i.result_id), ['r_unmarked']);
   const missing = by('paid without all deliverables');
   assert.deepEqual(missing.map(i => i.result_id).sort(), ['r_gone2', 'r_partial']);

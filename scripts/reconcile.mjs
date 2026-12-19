@@ -82,6 +82,8 @@ export function normaliseReports(rows) {
 // the file can be deleted by the live code.
 const actByFor = (rep) => (rep?.resumeStored && rep.resumeExpires ? new Date(rep.resumeExpires.getTime() - 3 * DAY) : null);
 
+export const RMR_MAX_PRICE = 29.99;
+
 export function reconcile(payments, reports, today = new Date()) {
   const issues = [];
   const add = (o) => issues.push({ ...o });
@@ -97,6 +99,8 @@ export function reconcile(payments, reports, today = new Date()) {
     let match = rep ? 'payment ID' : '';
     // 2. email + time: latest report created before the payment (within 7 days)
     if (!rep) { rep = [...mine].reverse().find(r => r.date <= new Date(p.created.getTime() + 10 * 60000) && p.created - r.date < 7 * DAY); match = rep ? 'email + time' : ''; }
+    // Payments above the Roast My Resume price belong to other services (e.g. coaching): list, don't match
+    if (p.amount > RMR_MAX_PRICE) { add({ email: p.email, payment_id: p.id, payment_date: ymd(p.created), amount: p.amount.toFixed(2), refunded: p.refunded.toFixed(2), result_id: '', match: '', issue: 'other service (not Roast My Resume)', detail: 'Amount above the Roast My Resume price - excluded from matching', action: 'None', act_by: '' }); continue; }
     const base = { email: p.email, payment_id: p.id, payment_date: ymd(p.created), amount: p.amount.toFixed(2), refunded: p.refunded.toFixed(2), result_id: rep?.resultId || '', match };
     if (p.refunded >= p.amount && p.amount > 0) { add({ ...base, issue: 'refunded', detail: 'Fully refunded already', action: 'None', act_by: '' }); if (rep) used.add(rep.resultId); continue; }
     if (!rep) {
@@ -117,7 +121,7 @@ export function reconcile(payments, reports, today = new Date()) {
   }
 
   // duplicates: same email, 2+ un-refunded payments within 48 hours
-  const live = payments.filter(p => !(p.refunded >= p.amount && p.amount > 0));
+  const live = payments.filter(p => p.amount <= RMR_MAX_PRICE && !(p.refunded >= p.amount && p.amount > 0));
   for (let i = 1; i < live.length; i++) {
     const a = live[i - 1]; const b = live[i];
     if (a.email === b.email && b.created - a.created < 2 * DAY) add({ email: b.email, payment_id: b.id, payment_date: ymd(b.created), amount: b.amount.toFixed(2), refunded: b.refunded.toFixed(2), result_id: '', match: '', issue: 'possible duplicate payment', detail: `Second payment within 48h of ${a.id || ymd(a.created)}`, action: 'Check with Stripe; refund the duplicate if they did not mean to buy twice', act_by: 'before travel' });
@@ -139,7 +143,7 @@ export function reconcile(payments, reports, today = new Date()) {
     if (left <= 45) add({ email: r.email, payment_id: '', payment_date: '', amount: '', refunded: '', result_id: r.resultId, match: '', issue: 'resume file nearing deletion', detail: `Live site deletes it on ${ymd(r.resumeExpires)}`, days_left: left, resume_file: `stored until ${ymd(r.resumeExpires)}`, restorable: r.complete ? 'not needed - report complete' : 'yes, until then', action: r.complete ? 'None' : 'Re-run before the file goes', act_by: r.complete ? '' : ymd(actByFor(r)) });
   }
 
-  const order = { 'unrecognised payment': 0, 'paid but never marked paid': 1, 'paid without all deliverables': 2, 'possible duplicate payment': 3, 'paid customer later shown free report': 4, 'resume file nearing deletion': 5, 'marked paid, no Stripe payment': 6, 'failed or unsaved free report': 7, refunded: 8 };
+  const order = { 'unrecognised payment': 0, 'paid but never marked paid': 1, 'paid without all deliverables': 2, 'possible duplicate payment': 3, 'paid customer later shown free report': 4, 'resume file nearing deletion': 5, 'marked paid, no Stripe payment': 6, 'failed or unsaved free report': 7, refunded: 8, 'other service (not Roast My Resume)': 9 };
   return issues.sort((a, b) => (order[a.issue] - order[b.issue]) || String(a.act_by).localeCompare(String(b.act_by)));
 }
 

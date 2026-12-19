@@ -3,10 +3,11 @@
 -- it is safe whether or not that one was run).
 --
 -- RUN ORDER: run this in Supabase on RELEASE DAY, just before deploying the
--- fix/paywall-access code. Existing customers' 30 days of beta access start
--- from the moment this runs.
--- It only ADDS tables/columns/functions and backfills purchases for existing
--- paid customers. It does not delete or change any existing values.
+-- fix/paywall-access code. Existing customers get their beta access here;
+-- scripts/go-live.sql restarts their 30 days at the moment of go-live.
+-- It only ADDS tables/columns/functions, fills the new columns for existing
+-- paid reports and creates purchases for existing paid customers. It does not
+-- delete or overwrite any existing data.
 -- Supabase dashboard: SQL Editor -> New query -> paste -> Run.
 
 begin;

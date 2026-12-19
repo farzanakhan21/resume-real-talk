@@ -12,6 +12,7 @@ py_stranger,2026-11-05 09:00:00,29.99,0.00,aud,Paid,stranger@example.com
 py_dup1,2026-11-06 09:00:00,29.99,0.00,aud,Paid,dup@example.com
 py_dup2,2026-11-06 09:03:00,29.99,0.00,aud,Paid,dup@example.com
 py_ref,2026-11-07 09:00:00,29.99,29.99,aud,Refunded,ref@example.com
+py_again,2026-11-06 12:00:00,29.99,0.00,aud,Paid,partial@example.com
 py_coach,2026-11-09 09:00:00,199.00,0.00,aud,Paid,coach@example.com
 py_coach2,2026-11-09 09:00:00,199.00,0.00,aud,Paid,ok@example.com
 `;
@@ -34,6 +35,7 @@ test('reconciliation finds every kind of problem without touching anything', () 
   const by = (issue) => out.filter(i => i.issue === issue);
 
   assert.deepEqual(by('unrecognised payment').map(i => i.payment_id), ['py_stranger']);
+  assert.deepEqual(by('second payment for the same report').map(i => i.payment_id), ['py_again']);
   assert.deepEqual(by('other service (not Roast My Resume)').map(i => i.payment_id).sort(), ['py_coach', 'py_coach2']);
   assert.deepEqual(by('paid but never marked paid').map(i => i.result_id), ['r_unmarked']);
   const missing = by('paid without all deliverables');

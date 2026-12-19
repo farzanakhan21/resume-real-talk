@@ -88,6 +88,7 @@ export function reconcile(payments, reports, today = new Date()) {
   const issues = [];
   const add = (o) => issues.push({ ...o });
   const used = new Set();
+  const live2 = new Set();
 
   const byEmail = new Map();
   for (const r of reports) { if (!byEmail.has(r.email)) byEmail.set(r.email, []); byEmail.get(r.email).push(r); }
@@ -107,6 +108,10 @@ export function reconcile(payments, reports, today = new Date()) {
       add({ ...base, issue: 'unrecognised payment', detail: mine.length ? `No report in the 7 days before payment (${mine.length} report(s) at other times)` : 'No report under this email at all', action: 'Check Stripe for the email they roasted with; otherwise contact and offer a fresh roast or refund', act_by: 'before travel' });
       continue;
     }
+    if (live2.has(rep.resultId)) {
+      add({ ...base, issue: 'second payment for the same report', detail: 'An earlier payment already unlocked this report and no new report was created in between', action: 'Check whether they meant to buy twice; refund the second payment if not', act_by: 'before travel' });
+    }
+    live2.add(rep.resultId);
     used.add(rep.resultId);
     if (!rep.isPaid) add({ ...base, issue: 'paid but never marked paid', detail: 'Customer was shown the free version', action: 'Unlock and resend the full report (admin remediate)', act_by: 'before travel' });
     if (!rep.complete) {
@@ -143,7 +148,7 @@ export function reconcile(payments, reports, today = new Date()) {
     if (left <= 45) add({ email: r.email, payment_id: '', payment_date: '', amount: '', refunded: '', result_id: r.resultId, match: '', issue: 'resume file nearing deletion', detail: `Live site deletes it on ${ymd(r.resumeExpires)}`, days_left: left, resume_file: `stored until ${ymd(r.resumeExpires)}`, restorable: r.complete ? 'not needed - report complete' : 'yes, until then', action: r.complete ? 'None' : 'Re-run before the file goes', act_by: r.complete ? '' : ymd(actByFor(r)) });
   }
 
-  const order = { 'unrecognised payment': 0, 'paid but never marked paid': 1, 'paid without all deliverables': 2, 'possible duplicate payment': 3, 'paid customer later shown free report': 4, 'resume file nearing deletion': 5, 'marked paid, no Stripe payment': 6, 'failed or unsaved free report': 7, refunded: 8, 'other service (not Roast My Resume)': 9 };
+  const order = { 'unrecognised payment': 0, 'paid but never marked paid': 1, 'second payment for the same report': 1.5, 'paid without all deliverables': 2, 'possible duplicate payment': 3, 'paid customer later shown free report': 4, 'resume file nearing deletion': 5, 'marked paid, no Stripe payment': 6, 'failed or unsaved free report': 7, refunded: 8, 'other service (not Roast My Resume)': 9 };
   return issues.sort((a, b) => (order[a.issue] - order[b.issue]) || String(a.act_by).localeCompare(String(b.act_by)));
 }
 

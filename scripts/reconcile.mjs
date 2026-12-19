@@ -89,6 +89,7 @@ export function reconcile(payments, reports, today = new Date()) {
   const add = (o) => issues.push({ ...o });
   const used = new Set();
   const live2 = new Set();
+  const lastAt = new Map();
 
   const byEmail = new Map();
   for (const r of reports) { if (!byEmail.has(r.email)) byEmail.set(r.email, []); byEmail.get(r.email).push(r); }
@@ -108,8 +109,12 @@ export function reconcile(payments, reports, today = new Date()) {
       add({ ...base, issue: 'unrecognised payment', detail: mine.length ? `No report in the 7 days before payment (${mine.length} report(s) at other times)` : 'No report under this email at all', action: 'Check Stripe for the email they roasted with; otherwise contact and offer a fresh roast or refund', act_by: 'before travel' });
       continue;
     }
-    if (live2.has(rep.resultId)) {
+    const prevAt = lastAt.get(p.email);
+    lastAt.set(p.email, p.created);
+    // (payments within 48h are reported once, as 'possible duplicate payment')
+    if (live2.has(rep.resultId) && !(prevAt && p.created - prevAt < 2 * DAY)) {
       add({ ...base, issue: 'second payment for the same report', detail: 'An earlier payment already unlocked this report and no new report was created in between', action: 'Check whether they meant to buy twice; refund the second payment if not', act_by: 'before travel' });
+      continue; // the report's own problems are already listed under the first payment
     }
     live2.add(rep.resultId);
     used.add(rep.resultId);

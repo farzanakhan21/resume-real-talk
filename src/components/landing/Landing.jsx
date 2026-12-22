@@ -23,7 +23,7 @@ const WHO = [
   ['Just curious', 'Everything\'s fine - but what if you\'re leaving opportunities on the table without knowing it?'],
 ]
 
-// Verbatim quotes, except the entry marked 'paraphrased': shown without quote marks and labelled
+// Verbatim quotes, except the entry marked 'paraphrased': shown without quote marks
 const QUOTES = [
   ['I made immediate changes to my profile.', 'Michelle G.'],
   ['Got properly roasted and glad I paid for the analysis.', 'Cat H.'],
@@ -260,7 +260,7 @@ function Proof() {
         <h2 className="rm-h2">From people who've been roasted.</h2>
         <div className="rm-quotes">
           {QUOTES.map(([q, who, paraphrased]) => paraphrased ? (
-            <div key={who} className="rm-quote"><p>{q}</p><cite>{who}<span className="rm-quote__how">Paraphrased from a conversation</span></cite></div>
+            <div key={who} className="rm-quote"><p>{q}</p><cite>{who}</cite></div>
           ) : (
             <blockquote key={who} className="rm-quote"><p>"{q}"</p><cite>{who}</cite></blockquote>
           ))}

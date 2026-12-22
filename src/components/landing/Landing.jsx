@@ -36,7 +36,7 @@ function Hero({ onFindReports }) {
     <section className="rm-hero">
       <div className="rm-wrap rm-hero__grid">
         <div className="rm-hero__copy">
-          <p className="rm-kicker">Roast My Resume by nurhr</p>
+          <p className="rm-kicker">Roast My Resume by Farzana Khan</p>
           <h1 className="rm-hero__title">Your resume is lying to you.</h1>
           <p className="rm-hero__lede">
             Find out what recruiters actually see - and what to do about it. An honest, AI-generated read of your resume, informed by the HR expertise of someone who's sat on every side of the hiring table.

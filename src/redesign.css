@@ -521,3 +521,4 @@ button.hard-truth-blur__label { cursor: pointer; }
 @media (max-width: 1000px) { .rp-grid > .rp-side > .rp-nav, .rp-nav { width: calc(100% + 48px); max-width: none; box-sizing: border-box; } }
 @media (max-width: 640px) { .rp-grid > .rp-side > .rp-nav, .rp-nav { width: calc(100% + 36px); } }
 @media (max-width: 680px) { .lp-nav__links--open { background: var(--paper); backdrop-filter: none; } }
+.lp-faq-item__q { font-family: var(--sans); font-weight: 600; }

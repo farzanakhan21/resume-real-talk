@@ -822,6 +822,8 @@ describe('release safeguards', () => {
     // figure from another part of the resume is kept; invented ones are replaced
     assert.equal(stripInventedNumbers('Cut turnover 35% and lifted engagement to 82%, saving $2M; grew NPS 40 points', [extractFigures(resume)].join(' ')),
       'Cut turnover 35% and lifted engagement to 82%, saving $2M; grew NPS [add metric] points');
+    // times, quarters, ordinals and ratios are not figures: no stray placeholders
+    assert.equal(stripInventedNumbers('Available 9am-5pm, Q3 launch, 2nd hire, 24/7 support, 1:1 coaching', resume), 'Available 9am-5pm, Q3 launch, 2nd hire, 24/7 support, 1:1 coaching');
     // descriptive placeholders written by the AI are left alone, even with digits inside
     assert.equal(stripInventedNumbers('Supported [add number of staff, e.g. 2-3 sites] across 300 staff', resume), 'Supported [add number of staff, e.g. 2-3 sites] across 300 staff');
     const report = { linkedInRewrite: { headline: 'HR lead | cut turnover 35% | 10x ROI' }, positioningStrategy: { elevatorPitch: 'I saved $2M and $9M.' } };

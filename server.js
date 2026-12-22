@@ -122,7 +122,8 @@ export function stripInventedNumbers(text, source) {
   const years = (y) => /^(19|20)\d\d$/.test(y);
   // Text inside [square brackets] is a placeholder for the customer - leave it alone
   return String(text).split(/(\[[^\]]*\])/).map(part => (part.startsWith('[') ? part
-    : part.replace(/[$£€]?\d[\d,.]*\s?(%|k\b|m\b|b\b|x\b|\+)?/gi, (m) => {
+    // A number glued to letters or a slash/colon (9am, Q3, 2nd, 24/7, 1:1) is not a claimed figure
+    : part.replace(/(?<![A-Za-z0-9\/:])[$£€]?\d[\d,.]*\s?(%|k\b|m\b|b\b|x\b|\+)?(?![A-Za-z0-9\/:])/gi, (m) => {
       const core = m.trim().replace(/[.,]$/, '');
       if (allowed.has(norm(core)) || years(core)) return m;
       return '[add metric]' + (m.endsWith(' ') ? ' ' : '');

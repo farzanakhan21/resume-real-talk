@@ -23,12 +23,13 @@ const WHO = [
   ['Just curious', 'Everything\'s fine - but what if you\'re leaving opportunities on the table without knowing it?'],
 ]
 
+// Verbatim quotes, named with each person's permission
 const QUOTES = [
-  ['omg it made me want to cry', 'S.'],
-  ['I made immediate changes to my profile', 'M.'],
-  ['I was so curious from the roast, I deffs would pay for the full report', 'D.'],
-  ['The market needs something more refreshingly honest and actionable.', 'S.'],
-  ['Unintentional signal is spot on.', 'M.'],
+  ['I made immediate changes to my profile.', 'Michelle G.'],
+  ['Got properly roasted and glad I paid for the analysis.', 'Cat H.'],
+  ['The market needs something more refreshingly honest and actionable.', 'Sofia S.'],
+  ['Unintentional signal is spot on.', 'May K.'],
+  ['I was so curious from the roast, I deffs would pay for the full report.', 'Dinel P.'],
 ]
 
 function Hero({ onFindReports }) {
@@ -256,8 +257,8 @@ function Proof() {
         <p className="rm-kicker">Real user reactions</p>
         <h2 className="rm-h2">From people who've been roasted.</h2>
         <div className="rm-quotes">
-          {QUOTES.map(([q, who], i) => (
-            <blockquote key={i} className="rm-quote"><p>"{q}"</p><cite>{who}</cite></blockquote>
+          {QUOTES.map(([q, who]) => (
+            <blockquote key={who} className="rm-quote"><p>"{q}"</p><cite>{who}</cite></blockquote>
           ))}
         </div>
       </div>

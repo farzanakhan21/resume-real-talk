@@ -212,7 +212,7 @@ h1, h2, h3, h4 { color: var(--ink); }
 .rm-quotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
 .rm-quote { margin: 0; background: var(--cream); border: 1px solid var(--line); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
 .rm-quote p { font-family: var(--serif); font-size: 1.15rem; line-height: 1.4; margin: 0; color: var(--ink); }
-.rm-quote cite { font-style: normal; font-size: 0.85rem; color: var(--ink-3); }
+.rm-quote cite { font-style: normal; font-weight: 500; font-size: 0.85rem; color: var(--ink-3); }
 
 /* Free roast form section */
 .lp-form-hero { background: var(--plum); padding: 72px 24px 120px; text-align: left; }

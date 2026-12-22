@@ -103,6 +103,9 @@ export function loadConfig() {
     // Price safety: checkout refuses to start if Stripe's price differs from this
     EXPECTED_PRICE_CENTS: int('EXPECTED_PRICE_CENTS', 2999),
     EXPECTED_CURRENCY: env('EXPECTED_CURRENCY', 'aud').toLowerCase(),
+    // Promo codes each customer (email) can benefit from only once: a second
+    // redemption never grants or resets a beta access period.
+    PROMO_ONCE_PER_CUSTOMER: env('PROMO_ONCE_PER_CUSTOMER', 'CAREERBESTIE').split(',').map(c => c.trim().toUpperCase()).filter(Boolean),
     // Environment isolation. Vercel sets VERCEL_ENV = production | preview | development.
     VERCEL_ENV: process.env.VERCEL_ENV || '',
     DEPLOY_ENV: env('DEPLOY_ENV'),                  // must be "staging" for a preview to do anything
@@ -503,6 +506,16 @@ ${groupKeys.map(k => '  ' + sectionMap[k]).join(',\n')}
       ...purchaseTermsFor(plan, { purchasedAt, unlocksReport: !!target }),
       legacy: false,
     };
+    // Once-per-customer promo used again (e.g. typed on Stripe's page): record it,
+    // but give no new access window - it ends when their first redemption did.
+    const code = (purchase.promo_code || '').toUpperCase();
+    if (code && config.PROMO_ONCE_PER_CUSTOMER.includes(code)) {
+      const earlier = (await db.listPurchasesByEmail(email)).filter(x => (x.promo_code || '').toUpperCase() === code && x.stripe_session_id !== session.id);
+      if (earlier.length) {
+        purchase.generation_expires_at = earlier.map(x => x.generation_expires_at).sort()[0];
+        log.warn('[Payment] once-per-customer promo reused - no new access window', session.id);
+      }
+    }
     const { inserted, row: p } = await db.insertPurchase(purchase);
     if (target && plan.unlockReportOnPurchase) await unlockReport(target, p);
 
@@ -601,6 +614,11 @@ ${groupKeys.map(k => '  ' + sectionMap[k]).join(',\n')}
       if (promoCode && String(promoCode).trim()) {
         const codes = await stripe.promotionCodes.list({ code: String(promoCode).trim().toUpperCase(), active: true, limit: 1 });
         if (!codes.data.length) return fail(res, 400, 'Invalid or expired promo code. Please check and try again.');
+        const code = String(promoCode).trim().toUpperCase();
+        if (config.PROMO_ONCE_PER_CUSTOMER.includes(code)) {
+          const prior = await db.listPurchasesByEmail(email);
+          if (prior.some(p => (p.promo_code || '').toUpperCase() === code)) return fail(res, 400, 'This code has already been used with this email address.');
+        }
         discounts = [{ promotion_code: codes.data[0].id }];
       }
       const origin = requestOrigin(req);

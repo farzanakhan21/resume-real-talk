@@ -76,14 +76,14 @@ export function fakeStripe() {
     webhooks: realStripe.webhooks,
     prices: { async retrieve(id) { return { id, unit_amount: 2999, currency: 'aud' }; } },
     promotionCodes: {
-      async list({ code }) { return { data: code === 'FREE100' ? [{ id: 'promo_1', code: 'FREE100' }] : [] }; },
-      async retrieve(id) { return { id, code: 'FREE100' }; },
+      async list({ code }) { return { data: ['FREE100', 'CAREERBESTIE'].includes(code) ? [{ id: `promo_${code}`, code }] : [] }; },
+      async retrieve(id) { return { id, code: String(id).replace(/^promo_/, '') }; },
     },
     checkout: {
       sessions: {
         async create(params) {
           const id = `cs_test_${++n}abc`;
-          const s = { id, url: `https://checkout.stripe.test/${id}`, status: 'open', payment_status: 'unpaid', customer_email: params.customer_email, metadata: params.metadata || {}, amount_total: params.discounts ? 0 : 2999, currency: 'aud', created: Math.floor(Date.now() / 1000), discounts: params.discounts ? [{ promotion_code: { id: 'promo_1', code: 'FREE100' } }] : [], _params: params };
+          const s = { id, url: `https://checkout.stripe.test/${id}`, status: 'open', payment_status: 'unpaid', customer_email: params.customer_email, metadata: params.metadata || {}, amount_total: params.discounts ? 0 : 2999, currency: 'aud', created: Math.floor(Date.now() / 1000), discounts: params.discounts ? [{ promotion_code: { id: params.discounts[0].promotion_code, code: String(params.discounts[0].promotion_code).replace(/^promo_/, '') } }] : [], _params: params };
           sessions.set(id, s);
           return s;
         },

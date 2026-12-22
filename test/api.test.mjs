@@ -556,6 +556,33 @@ describe('existing customers and edge cases', () => {
     assert.equal(p.promo_code, 'FREE100');
   });
 
+  test('CAREERBESTIE: one beta grant per customer, reuse never resets the 30 days', async () => {
+    const id = (await t.analyze('bestie@example.com')).data.resultId;
+    const c = await t.call('POST', '/api/create-checkout', { json: { resultId: id, promoCode: 'careerbestie' } });
+    const sid = sessionIdFromUrl(c.data.url); t.stripe.complete(sid); await webhook(t, sid);
+    const first = t.db._purchases.find(x => x.stripe_session_id === sid);
+    assert.equal(first.promo_code, 'CAREERBESTIE');
+    assert.equal(first.amount_paid, 0);
+    assert.ok(new Date(first.generation_expires_at) - Date.now() > 29 * 86400000);
+    // 30 days pass
+    first.generation_expires_at = new Date(Date.now() - 1000).toISOString();
+    // typed in our paywall again: refused before Stripe
+    const again = await t.call('POST', '/api/create-checkout', { json: { email: 'bestie@example.com', promoCode: 'CAREERBESTIE' } });
+    assert.equal(again.status, 400);
+    assert.match(again.data.error, /already been used/);
+    // typed on Stripe's own page instead: recorded, but no new access window
+    const c2 = await t.call('POST', '/api/create-checkout', { json: { email: 'bestie@example.com' } });
+    const sid2 = sessionIdFromUrl(c2.data.url);
+    const s2 = t.stripe.sessions.get(sid2);
+    s2.amount_total = 0; s2.discounts = [{ promotion_code: { id: 'promo_CAREERBESTIE', code: 'CAREERBESTIE' } }];
+    t.stripe.complete(sid2); await webhook(t, sid2);
+    const second = t.db._purchases.find(x => x.stripe_session_id === sid2);
+    assert.equal(second.generation_expires_at, first.generation_expires_at);
+    // a different customer can still use it
+    const other = await t.call('POST', '/api/create-checkout', { json: { email: 'friend@example.com', promoCode: 'CAREERBESTIE' } });
+    assert.ok(other.data.url);
+  });
+
   test('after 90 days the online report reverts to the free view; buying again restores it', async () => {
     const id = (await t.analyze('expiry@example.com')).data.resultId;
     const c = await t.call('POST', '/api/create-checkout', { json: { resultId: id } });

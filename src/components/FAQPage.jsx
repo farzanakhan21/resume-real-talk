@@ -3,7 +3,7 @@ import FAQ from './FAQ'
 import LandingNav from './landing/LandingNav'
 import LandingFooter from './landing/LandingFooter'
 
-export default function FAQPage({ onNavigate }) {
+export default function FAQPage({ onNavigate, onFindReports }) {
   return (
     <motion.div
       key="faq"
@@ -13,7 +13,7 @@ export default function FAQPage({ onNavigate }) {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.35 }}
     >
-      <LandingNav onNavigate={onNavigate} />
+      <LandingNav onNavigate={onNavigate} onFindReports={onFindReports} />
 
       {/* Purple hero header */}
       <div className="lp-faq-hero">
@@ -34,7 +34,7 @@ export default function FAQPage({ onNavigate }) {
         </div>
       </div>
 
-      <LandingFooter onNavigate={onNavigate} />
+      <LandingFooter onNavigate={onNavigate} onFindReports={onFindReports} />
     </motion.div>
   )
 }

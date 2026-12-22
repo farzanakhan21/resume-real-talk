@@ -37,6 +37,7 @@ export default function SearchableSelect({ value, onChange, options, placeholder
     <div className={`ss${disabled ? ' ss--disabled' : ''}`} ref={containerRef}>
       <input
         className="input ss__input"
+        aria-label="Role"
         value={displayValue}
         onChange={handleInputChange}
         onFocus={handleFocus}

@@ -1,20 +1,21 @@
 import { motion } from 'framer-motion'
 
-function BlurCard({ isPaid, onUpgrade, children }) {
+function BlurCard({ isPaid, onUnlock, title, children }) {
   if (isPaid) {
     return <div style={{ marginTop: '1rem' }}>{children}</div>
   }
   return (
-    <div className="hard-truth-blur" onClick={onUpgrade}>
-      <div className="hard-truth-blur__inner">{children}</div>
+    <div className="hard-truth-blur" onClick={onUnlock}>
+      {/* Placeholder text only: the server never sends the real content to free viewers */}
+      <div className="hard-truth-blur__inner" aria-hidden="true">{children}</div>
       <div className="hard-truth-blur__overlay">
-        <span className="hard-truth-blur__label">🔒 Unlock to reveal</span>
+        <button type="button" className="hard-truth-blur__label" aria-label={`${title}: included in the full report`}>Included in the full report</button>
       </div>
     </div>
   )
 }
 
-export default function HardTruth({ data, isPaid, onUpgrade }) {
+export default function HardTruth({ data, isPaid, onUnlock }) {
   if (!data) return null
 
   return (
@@ -36,7 +37,7 @@ export default function HardTruth({ data, isPaid, onUpgrade }) {
       </div>
 
       {/* Cards 2–4: blurred for free users */}
-      <BlurCard isPaid={isPaid} onUpgrade={onUpgrade}>
+      <BlurCard isPaid={isPaid} onUnlock={onUnlock} title="What recruiters actually see">
         <div className="card result-block">
           <div className="card-header">
             <div className="card-header__icon">👤</div>
@@ -49,7 +50,7 @@ export default function HardTruth({ data, isPaid, onUpgrade }) {
         </div>
       </BlurCard>
 
-      <BlurCard isPaid={isPaid} onUpgrade={onUpgrade}>
+      <BlurCard isPaid={isPaid} onUnlock={onUnlock} title="Unintentional signals">
         <div className="card result-block">
           <div className="card-header">
             <div className="card-header__icon">📡</div>
@@ -66,7 +67,7 @@ export default function HardTruth({ data, isPaid, onUpgrade }) {
         </div>
       </BlurCard>
 
-      <BlurCard isPaid={isPaid} onUpgrade={onUpgrade}>
+      <BlurCard isPaid={isPaid} onUnlock={onUnlock} title="Where your experience gets lost">
         <div className="card result-block">
           <div className="card-header">
             <div className="card-header__icon">🔦</div>

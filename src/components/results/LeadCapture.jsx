@@ -1,15 +1,13 @@
 import { useState } from 'react'
-import { motion } from 'framer-motion'
 import { usePlan, priceLabel } from '../../usePlan'
 
 const OFFERINGS = [
-  { icon: '🔍', title: 'Hard Truth + Core Disconnect', desc: 'What\'s most likely holding you back - not what you want to hear, what you need to' },
-  { icon: '✏️', title: 'Rewrite Suggestions', desc: 'Your weakest sections, plus rewrite studio (15 per report) for ready-to-edit versions' },
-  { icon: '🎖️', title: 'Executive Presence Analysis', desc: 'Why you might be underselling seniority without realising it' },
-  { icon: '✦', title: 'Hidden Competitive Advantages', desc: 'What makes you different that isn\'t coming through on paper' },
-  { icon: '💼', title: 'LinkedIn Profile Rewrite', desc: 'Headline, about section, and experience framing - ready to paste' },
-  { icon: '📈', title: '30-Day Visibility Sprint', desc: 'Exact moves, week by week, to get noticed before you even apply' },
-  { icon: '🔁', title: 'Unlimited Roasts (Beta)', desc: 'Fix it, upload the new version, see your score move. Try different target roles' },
+  ['The hard truth, in full', 'What recruiters actually see, the signals you\'re sending and where your experience gets lost'],
+  ['Rewrites, before and after', 'Your weakest lines rewritten, plus the rewrite studio (15 per report)'],
+  ['Executive presence and hidden advantages', 'Whether you read at the level you\'re aiming for, and what isn\'t coming through'],
+  ['LinkedIn rewrite and positioning', 'Headline, about section and the words to own, ready to paste'],
+  ['Networking and a 30-day plan', 'Who to contact, what to say, and the moves week by week'],
+  ['Unlimited roasts during beta', 'Fix it, upload the new version, see your score move. Try different target roles'],
 ]
 
 export default function LeadCapture({ onUpgrade }) {
@@ -25,59 +23,39 @@ export default function LeadCapture({ onUpgrade }) {
   }
 
   return (
-    <motion.div
-      className="lead-capture-dark"
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: 0.2 }}
-    >
-      <div className="lead-label">you've seen the problem. here's the fix.</div>
-      <div className="lead-label">beta perk</div>
-      <h2>Get roasted. Make changes. Get roasted again.</h2>
-      <p className="lead-price-note">Enjoy {plan.generationWindowDays} days of unlimited full resume roasts during beta. One payment. No subscription.</p>
-      <p className="lead-sub">
-        You know something is off. The full report shows what's holding your resume back, why it matters to the people hiring, and what to change first.
-      </p>
-
-      <div className="lead-grid">
-        {OFFERINGS.map(({ icon, title, desc }) => (
-          <div key={title} className="lead-item">
-            <div className="lead-item__icon">{icon}</div>
-            <div className="lead-item__text">
-              <strong>{title}</strong>
-              {desc}
-            </div>
-          </div>
-        ))}
+    <section className="up lead-capture-dark">
+      <div className="up__intro">
+        <p className="up__kicker">Beta offer</p>
+        <h2 className="up__title">Get roasted. Make changes. Get roasted again.</h2>
+        <p className="up__lede">You've seen the problem. The full report shows what's holding your resume back, why it matters to the people hiring, and exactly what to change first.</p>
       </div>
-
-      {/* Promo code field */}
-      <div style={{ marginBottom: '1rem' }}>
-        <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(250,248,244,0.5)', marginBottom: '0.45rem' }}>
-          Got a promo code?
-        </label>
-        <input
-          className="input"
-          style={{ background: 'rgba(250,248,244,0.08)', border: '2px solid rgba(250,248,244,0.15)', color: 'var(--text-on-dark)', fontSize: '0.9rem' }}
-          value={promoCode}
-          onChange={e => { setPromoCode(e.target.value); setPromoError('') }}
-          placeholder="Enter code"
-          autoComplete="off"
-          spellCheck={false}
-        />
-        {promoError && (
-          <p style={{ fontSize: '0.78rem', color: '#F87171', marginTop: '0.4rem', fontWeight: 600 }}>
-            {promoError}
-          </p>
-        )}
+      <div className="up__grid">
+        <ul className="up__list">
+          {OFFERINGS.map(([title, desc]) => (
+            <li key={title}><b>{title}</b><span>{desc}</span></li>
+          ))}
+        </ul>
+        <div className="up__buy">
+          <div className="up__price">{price}</div>
+          <p className="up__price-sub">One payment. No subscription.</p>
+          <p className="up__terms">{plan.generationWindowDays} days of unlimited full roasts. Each report online {plan.reportAccessDays} days, PDF yours to keep.</p>
+          <label className="up__promo-label" htmlFor="promo">Promo code (optional)</label>
+          <input
+            id="promo"
+            className="input"
+            value={promoCode}
+            onChange={e => { setPromoCode(e.target.value); setPromoError('') }}
+            placeholder="Enter code"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          {promoError && <p className="up__error" role="alert">{promoError}</p>}
+          <button className="rm-btn rm-btn--primary up__cta btn--dark-primary" onClick={handlePay}>
+            Unlock everything for {price}
+          </button>
+          <p className="up__fine">Beta offer, which may change for future purchases. Fair use: up to {plan.paceLimits.perHour} roasts an hour and {plan.paceLimits.perDay} a day, one at a time.</p>
+        </div>
       </div>
-
-      <button className="btn--dark-primary" onClick={handlePay}>
-        Unlock everything for {price} →
-      </button>
-      <p className="lead-price-note">
-        One-time payment · No subscription · {plan.generationWindowDays} days unlimited roasts · each report online {plan.reportAccessDays} days, PDF yours to keep · beta offer · fair use: up to {plan.paceLimits.perHour} roasts an hour and {plan.paceLimits.perDay} a day, one at a time
-      </p>
-    </motion.div>
+    </section>
   )
 }

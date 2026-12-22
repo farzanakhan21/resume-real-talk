@@ -22,14 +22,14 @@ export default function FindReportsModal({ initialEmail = '', onClose }) {
   return (
     <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
-        className="modal"
+        role="dialog" aria-modal="true" aria-label="My reports" className="modal"
         initial={{ opacity: 0, scale: 0.95, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 16 }}
         transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
       >
         <button className="modal__close" onClick={onClose} aria-label="Close">✕</button>
-        <div className="modal__badge">find my reports</div>
+        <div className="modal__badge">my reports</div>
         <h2>Get your report links</h2>
         <p>Enter the email you used and we'll send you a link to every report, so you can open them on any device.</p>
         {status === 'sent' ? (
@@ -37,7 +37,7 @@ export default function FindReportsModal({ initialEmail = '', onClose }) {
         ) : (
           <form onSubmit={handleSubmit} noValidate>
             <div className="field">
-              <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="your@email.com" autoFocus required />
+              <input className="input" type="email" aria-label="Email address" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="your@email.com" autoFocus required />
             </div>
             {message && <div className="error-msg" style={{ marginBottom: '1rem' }}>{message}</div>}
             <button type="submit" className="btn btn--primary" disabled={status === 'sending'}>

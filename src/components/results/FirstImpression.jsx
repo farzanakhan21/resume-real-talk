@@ -18,7 +18,7 @@ export default function FirstImpression({ data, isPaid }) {
 
       <div style={{ marginBottom: '1.25rem' }}>
         <div className="muted small mb-1" style={{ fontSize: '0.72rem', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '0.4rem' }}>Recruiter's immediate read</div>
-        <div style={{ fontSize: '1.4rem', fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.2 }}>{data.headline}</div>
+        <div className="fi-headline">{data.headline}</div>
       </div>
 
       <div className="insight-block" style={{ marginBottom: isPaid ? '1.5rem' : 0 }}>

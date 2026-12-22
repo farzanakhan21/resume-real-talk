@@ -165,7 +165,7 @@ export default function MultiStepForm({ onSubmit, error }) {
             </div>
             <div className="quiz-select-wrap">
               <select
-                className="quiz-select"
+                className="quiz-select" aria-label="What best describes your situation right now?"
                 value={careerSituation}
                 onChange={(e) => { setCareerSituation(e.target.value); setOtherSituation(''); setPreviousIndustry(''); setFormError('') }}
               >
@@ -208,10 +208,11 @@ export default function MultiStepForm({ onSubmit, error }) {
                   exit={{ opacity: 0, height: 0 }}
                   transition={{ duration: 0.25 }}
                 >
-                  <p className="form-step-label" style={{ fontSize: '0.82rem', marginBottom: '0.3rem' }}>WHAT INDUSTRY ARE YOU COMING FROM?</p>
+                  <p className="form-step-label" style={{ fontSize: '0.82rem', marginBottom: '0.3rem' }}>What industry are you coming from?</p>
                   <p className="field__hint" style={{ marginBottom: '0.75rem' }}>This helps us identify your transferable skills and how to reframe your experience for your target industry.</p>
                   <select
                     className="input"
+                    aria-label="What industry are you coming from?"
                     value={previousIndustry}
                     onChange={(e) => { setPreviousIndustry(e.target.value); setFormError('') }}
                   >
@@ -224,7 +225,7 @@ export default function MultiStepForm({ onSubmit, error }) {
               )}
             </AnimatePresence>
 
-            {formError && <div className="error-msg" style={{ marginTop: '1rem' }}>{formError}</div>}
+            {formError && <div role="alert" className="error-msg" style={{ marginTop: '1rem' }}>{formError}</div>}
 
             <button className="btn btn--primary" style={{ marginTop: '1.5rem' }} onClick={handleSituationNext}>
               Next <span className="btn-arrow">→</span>
@@ -239,7 +240,7 @@ export default function MultiStepForm({ onSubmit, error }) {
               ← Back
             </button>
 
-            <p className="form-step-label">HOW SOON ARE YOU LOOKING TO MAKE A MOVE?</p>
+            <p className="form-step-label">How soon are you looking to make a move?</p>
             <p className="form-step-hint">We'll adjust the urgency and strategy of your feedback accordingly.</p>
 
             <div className="option-grid">
@@ -253,7 +254,7 @@ export default function MultiStepForm({ onSubmit, error }) {
               ))}
             </div>
 
-            {formError && <div className="error-msg" style={{ marginTop: '1rem' }}>{formError}</div>}
+            {formError && <div role="alert" className="error-msg" style={{ marginTop: '1rem' }}>{formError}</div>}
 
             <button className="btn btn--primary" style={{ marginTop: '1.5rem' }} onClick={handleTimeframeNext}>
               Next <span className="btn-arrow">→</span>
@@ -268,13 +269,13 @@ export default function MultiStepForm({ onSubmit, error }) {
               ← Back
             </button>
 
-            <p className="form-step-label">WHAT'S YOUR INDUSTRY &amp; ROLE?</p>
+            <p className="form-step-label">What's your industry and role?</p>
             <p className="form-step-hint">We'll calibrate every bit of feedback to your industry, department and role.</p>
 
             {/* Industry */}
             <div className="field">
               <label className="field__label">Industry <span>*</span></label>
-              <select className="input" value={industry} onChange={(e) => handleIndustryChange(e.target.value)}>
+              <select className="input" aria-label="Industry" value={industry} onChange={(e) => handleIndustryChange(e.target.value)}>
                 <option value="">Select your industry</option>
                 {INDUSTRIES.map((ind) => (
                   <option key={ind} value={ind}>{ind}</option>
@@ -287,7 +288,7 @@ export default function MultiStepForm({ onSubmit, error }) {
               {industry && (
                 <motion.div className="field" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
                   <label className="field__label">Department <span>*</span></label>
-                  <select className="input" value={department} onChange={(e) => handleDepartmentChange(e.target.value)}>
+                  <select className="input" aria-label="Department" value={department} onChange={(e) => handleDepartmentChange(e.target.value)}>
                     <option value="">Select your department</option>
                     {departments.map((d) => (
                       <option key={d} value={d}>{d}</option>
@@ -321,6 +322,7 @@ export default function MultiStepForm({ onSubmit, error }) {
                   <label className="field__label">Describe your role <span>*</span></label>
                   <input
                     className="input"
+                    aria-label="Describe your role"
                     value={customRole}
                     onChange={(e) => { setCustomRole(e.target.value); setFormError('') }}
                     placeholder="e.g. Head of People at a Series B startup"
@@ -329,7 +331,7 @@ export default function MultiStepForm({ onSubmit, error }) {
               )}
             </AnimatePresence>
 
-            {formError && <div className="error-msg">{formError}</div>}
+            {formError && <div role="alert" className="error-msg">{formError}</div>}
 
             <button className="btn btn--primary" style={{ marginTop: '1.5rem' }} onClick={handleRoleNext}>
               Next <span className="btn-arrow">→</span>
@@ -344,7 +346,7 @@ export default function MultiStepForm({ onSubmit, error }) {
               ← Back
             </button>
 
-            <p className="form-step-label">BEFORE YOU UPLOAD</p>
+            <p className="form-step-label">Before you upload</p>
             <p className="form-step-hint">Please review and agree to our terms before we analyse your resume.</p>
 
             <label className="msf-terms-label">
@@ -366,7 +368,7 @@ export default function MultiStepForm({ onSubmit, error }) {
               </span>
             </label>
 
-            {formError && <div className="error-msg" style={{ marginTop: '1rem' }}>{formError}</div>}
+            {formError && <div role="alert" className="error-msg" style={{ marginTop: '1rem' }}>{formError}</div>}
 
             <button className="btn btn--primary" style={{ marginTop: '1.5rem' }} onClick={handleTermsNext}>
               Next <span className="btn-arrow">→</span>
@@ -381,7 +383,7 @@ export default function MultiStepForm({ onSubmit, error }) {
               ← Back
             </button>
 
-            <p className="form-step-label">UPLOAD YOUR RESUME</p>
+            <p className="form-step-label">Upload your resume</p>
             <p className="form-step-hint">Drop your resume or LinkedIn PDF and tell us exactly what you're targeting.</p>
 
             <form onSubmit={handleSubmit} noValidate>
@@ -389,6 +391,9 @@ export default function MultiStepForm({ onSubmit, error }) {
                 <label className="field__label">Upload your resume or LinkedIn profile PDF <span>*</span></label>
                 <div
                   className={`drop-zone ${dragOver ? 'over' : ''}`}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current.click() } }}
                   onClick={() => fileInputRef.current.click()}
                   onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
                   onDragLeave={() => setDragOver(false)}
@@ -411,6 +416,7 @@ export default function MultiStepForm({ onSubmit, error }) {
                 <label className="field__label">Exact job title you're targeting <span>*</span></label>
                 <input
                   className="input"
+                  aria-label="Exact job title you're targeting"
                   value={jobTitle}
                   onChange={(e) => setJobTitle(e.target.value)}
                   placeholder="e.g. Head of People, Senior Product Manager"
@@ -423,6 +429,7 @@ export default function MultiStepForm({ onSubmit, error }) {
                 <label className="field__label">Target company <span>*</span></label>
                 <input
                   className="input"
+                  aria-label="Target company"
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
                   placeholder="e.g. Atlassian, Canva, a Series B fintech"
@@ -431,10 +438,10 @@ export default function MultiStepForm({ onSubmit, error }) {
                 <p className="field__hint">Don't have a specific company? Enter the type of company you're targeting - e.g. 'Series B tech startup' or 'large hospitality group'.</p>
               </div>
 
-              {(formError || error) && <div className="error-msg">{formError || error}</div>}
+              {(formError || error) && <div role="alert" className="error-msg">{formError || error}</div>}
 
               <p className="form-disclaimer">
-                This analysis is generated by AI based on the information you provide. Results are designed to give you useful career insights and starting points - not guaranteed outcomes. Always use your own judgement and seek professional advice where needed.
+                This analysis is generated by AI, informed by Farzana Khan's HR expertise and based on the information you provide. Results are designed to give you useful career insights and starting points - not guaranteed outcomes. Always use your own judgement and seek professional advice where needed.
               </p>
 
               <button type="submit" className="btn btn--primary" style={{ marginTop: '1rem', background: 'var(--purple)' }}>

@@ -19,10 +19,9 @@
 ];
 
 export const scoreColor = (score) => {
-  if (score >= 80) return '#6B4A7A';
-  if (score >= 65) return '#9B7AAA';
-  if (score >= 50) return '#D4A84B';
-  return '#B33A2A';
+  if (score >= 70) return '#421D35';
+  if (score >= 50) return '#765D2A';
+  return '#BD3F35';
 };
 
 export const scoreLabel = (score) => {
@@ -34,7 +33,7 @@ export const scoreLabel = (score) => {
 };
 
 export const riskColor = (level) => {
-  const map = { Low: '#6B4A7A', Medium: '#D4A84B', High: '#B33A2A', Critical: '#B33A2A' };
+  const map = { Low: '#421D35', Medium: '#765D2A', High: '#BD3F35', Critical: '#BD3F35' };
   return map[level] || 'var(--text-tertiary)';
 };
 

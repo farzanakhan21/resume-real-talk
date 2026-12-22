@@ -16,7 +16,7 @@ export default function EmailGate({ onSubmit, onClose, initialEmail = '' }) {
   return (
     <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
-        className="modal"
+        role="dialog" aria-modal="true" aria-label="Where should we send your roast?" className="modal"
         initial={{ opacity: 0, scale: 0.95, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 16 }}
@@ -24,12 +24,13 @@ export default function EmailGate({ onSubmit, onClose, initialEmail = '' }) {
       >
         <button className="modal__close" onClick={onClose}>✕</button>
         <div className="modal__badge" style={{ background: 'var(--purple)' }}>almost there</div>
-        <h2>Where should we send our roast to?</h2>
+        <h2>Where should we send your roast?</h2>
         <p>Drop your email and we'll fire it straight to you. We only use it to send your report and anything about your purchase.</p>
         <form onSubmit={handleSubmit} noValidate>
           <div className="field">
             <input
               className="input"
+              aria-label="Email address"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}

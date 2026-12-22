@@ -30,7 +30,7 @@ export default function ATSRisk({ data, isPaid }) {
               padding: '0.35rem 0.9rem',
             }}
           >
-            {passed ? '✓ Pass' : '✗ At Risk'}
+            {passed ? 'Low risk' : 'At risk'}
           </span>
         </div>
       </motion.div>

@@ -1,17 +1,11 @@
 import { useState, useEffect } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
 import Header from './components/Header'
 import TermsPage from './components/TermsPage'
 import PrivacyPage from './components/PrivacyPage'
 import LandingNav from './components/landing/LandingNav'
-import LandingHero from './components/landing/LandingHero'
-import LandingWho from './components/landing/LandingWho'
-import LandingWhat from './components/landing/LandingWhat'
-import LandingProof from './components/landing/LandingProof'
-import LandingCTA from './components/landing/LandingCTA'
+import Landing from './components/landing/Landing'
 import LandingFooter from './components/landing/LandingFooter'
-import LandingAbout from './components/landing/LandingAbout'
-import LandingProofBar from './components/landing/LandingProofBar'
 import FAQPage from './components/FAQPage'
 import MultiStepForm from './components/MultiStepForm'
 import EmailGate from './components/EmailGate'
@@ -249,26 +243,21 @@ export default function App() {
   }
 
   return (
-    <>
+    <MotionConfig reducedMotion="always">
       {view !== 'home' && view !== 'faq' && view !== 'about' && view !== 'terms' && view !== 'privacy' && <Header view={view} onNavigate={navigateTo} />}
 
       <AnimatePresence>
         {view === 'home' && (
           <motion.div key="home" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-            <LandingNav onNavigate={navigateTo} />
-            <LandingHero />
-            <LandingProofBar />
-            <LandingWho />
-            <LandingCTA />
-            <LandingAbout />
-            <LandingWhat />
-            <LandingProof />
+            <LandingNav onNavigate={navigateTo} onFindReports={() => setFindReportsOpen(true)} />
+            <Landing onFindReports={() => setFindReportsOpen(true)} />
 
-            {/* ── Form section: purple header + cream body ── */}
+            {/* ── Free roast form ── */}
             <div id="roast-form" className="lp-form-hero">
               <div className="lp-form-hero__inner">
-                <span className="lp-section-tag lp-section-tag--gold">roast my resume</span>
+                <p className="rm-kicker rm-kicker--on-dark">Your free roast</p>
                 <h2 className="lp-form-hero__title">Let's find out what's really going on.</h2>
+                <p className="lp-form-hero__sub">Five quick steps, about two minutes. Your resume file isn't stored.</p>
               </div>
             </div>
             <div className="lp-form-body">
@@ -313,9 +302,9 @@ export default function App() {
           </motion.div>
         )}
 
-        {view === 'faq' && <FAQPage key="faq" onNavigate={navigateTo} />}
-        {view === 'terms' && <TermsPage key="terms" onNavigate={navigateTo} />}
-        {view === 'privacy' && <PrivacyPage key="privacy" onNavigate={navigateTo} />}
+        {view === 'faq' && <FAQPage key="faq" onNavigate={navigateTo} onFindReports={() => setFindReportsOpen(true)} />}
+        {view === 'terms' && <TermsPage key="terms" onNavigate={navigateTo} onFindReports={() => setFindReportsOpen(true)} />}
+        {view === 'privacy' && <PrivacyPage key="privacy" onNavigate={navigateTo} onFindReports={() => setFindReportsOpen(true)} />}
 
         {view === 'loading' && <LoadingScreen key="loading" />}
 
@@ -325,6 +314,7 @@ export default function App() {
             data={report.results}
             isPaid={report.isPaid}
             resultId={resultId}
+            jobTitle={report.jobTitle}
             accessExpiresAt={report.accessExpiresAt}
             accessExpired={report.accessExpired}
             rewritesLeft={report.rewritesLeft}
@@ -399,6 +389,6 @@ export default function App() {
           </p>
         </footer>
       )}
-    </>
+    </MotionConfig>
   )
 }

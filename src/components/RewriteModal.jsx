@@ -45,7 +45,7 @@ export default function RewriteModal({ target, onClose, onRewritesLeft }) {
   return (
     <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
-        className="modal"
+        role="dialog" aria-modal="true" aria-label="Rewrite studio" className="modal"
         style={{ maxWidth: 600, maxHeight: '90vh', overflowY: 'auto' }}
         initial={{ opacity: 0, scale: 0.95, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}

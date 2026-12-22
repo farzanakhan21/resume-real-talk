@@ -16,7 +16,7 @@ function scrollToSection(sectionId, onNavigate) {
   }
 }
 
-export default function LandingNav({ onNavigate }) {
+export default function LandingNav({ onNavigate, onFindReports }) {
   const [menuOpen, setMenuOpen] = useState(false)
 
   const close = () => setMenuOpen(false)
@@ -24,7 +24,8 @@ export default function LandingNav({ onNavigate }) {
   return (
     <nav className="lp-nav">
       <button className="lp-nav__logo" onClick={() => { close(); onNavigate('/') }}>
-        <span className="lp-nav__logo-n">N</span>URHR
+        <span className="rm-wordmark"><span className="rm-wordmark__n">n</span>urhr</span>
+        <span className="rm-wordmark__product">Roast My Resume</span>
       </button>
 
       <ul className={`lp-nav__links${menuOpen ? ' lp-nav__links--open' : ''}`}>
@@ -33,7 +34,15 @@ export default function LandingNav({ onNavigate }) {
             href="#lp-what"
             onClick={(e) => { e.preventDefault(); close(); scrollToSection('lp-what', onNavigate) }}
           >
-            What you get
+            Why it's different
+          </a>
+        </li>
+        <li>
+          <a
+            href="#pricing"
+            onClick={(e) => { e.preventDefault(); close(); scrollToSection('pricing', onNavigate) }}
+          >
+            Pricing
           </a>
         </li>
         <li>
@@ -47,6 +56,11 @@ export default function LandingNav({ onNavigate }) {
         <li>
           <button onClick={() => { close(); onNavigate('/faq') }}>FAQs</button>
         </li>
+        {onFindReports && (
+          <li>
+            <button onClick={() => { close(); onFindReports() }}>My reports</button>
+          </li>
+        )}
       </ul>
 
       <div className="lp-nav__right">
@@ -54,7 +68,7 @@ export default function LandingNav({ onNavigate }) {
           className="lp-nav__cta"
           onClick={() => { close(); scrollToSection('roast-form', onNavigate) }}
         >
-          Roast my resume
+          Get my free roast
         </button>
         <button
           className="lp-nav__burger"

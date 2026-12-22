@@ -2,7 +2,7 @@ import { motion } from 'framer-motion'
 import LandingNav from './landing/LandingNav'
 import LandingFooter from './landing/LandingFooter'
 
-export default function TermsPage({ onNavigate }) {
+export default function TermsPage({ onNavigate, onFindReports }) {
   return (
     <motion.div
       key="terms"
@@ -12,7 +12,7 @@ export default function TermsPage({ onNavigate }) {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.35 }}
     >
-      <LandingNav onNavigate={onNavigate} />
+      <LandingNav onNavigate={onNavigate} onFindReports={onFindReports} />
 
       {/* Purple hero header */}
       <div className="lp-faq-hero">
@@ -102,7 +102,7 @@ export default function TermsPage({ onNavigate }) {
         </div>
       </div>
 
-      <LandingFooter onNavigate={onNavigate} />
+      <LandingFooter onNavigate={onNavigate} onFindReports={onFindReports} />
     </motion.div>
   )
 }

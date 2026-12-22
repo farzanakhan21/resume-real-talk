@@ -10,34 +10,30 @@ export default function YourRoasts({ currentId, onOpen }) {
   if (!me?.signedIn || !me.reports || me.reports.length < 2) return null
   const reports = [...me.reports].reverse() // oldest first
   return (
-    <div className="card result-block no-print" style={{ marginBottom: '1.5rem' }}>
-      <div className="card-header" style={{ marginBottom: '1rem' }}>
-        <div className="card-header__icon">📈</div>
-        <div>
-          <div className="card-header__title">Your roasts</div>
-          <div className="card-header__sub">Every version you've uploaded - see what moved</div>
-        </div>
-      </div>
-      <ol style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+    <div className="rp-history no-print">
+      <p className="rp-history__label">Your roasts</p>
+      <ol className="rp-history__list">
         {reports.map((r) => {
           const label = r.comparison === 'comparable' && r.scoreChange !== null
             ? (r.scoreChange > 0 ? `+${r.scoreChange}` : String(r.scoreChange))
             : r.comparison === 'different_role' ? 'new role' : r.comparison === 'different_resume' ? 'new resume' : ''
-          const colour = r.comparison === 'comparable' && r.scoreChange > 0 ? 'var(--green)' : r.comparison === 'comparable' && r.scoreChange < 0 ? 'var(--red)' : 'var(--text-tertiary)'
+          const tone = r.comparison === 'comparable' && r.scoreChange > 0 ? 'up' : r.comparison === 'comparable' && r.scoreChange < 0 ? 'down' : ''
+          const current = r.resultId === currentId
           return (
-            <li key={r.resultId} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.88rem', fontWeight: r.resultId === currentId ? 700 : 400 }}>
-              <span style={{ fontFamily: 'var(--mono)', width: '3.2rem', color: 'var(--text-tertiary)' }}>{fmt(r.date)}</span>
-              <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, width: '2rem' }}>{r.score ?? '-'}</span>
-              <span style={{ width: '4.6rem', fontFamily: 'var(--mono)', fontSize: '0.75rem', color: colour }}>{label}</span>
-              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.jobTitle}</span>
-              {r.resultId !== currentId && <button className="link-button" onClick={() => onOpen(r.resultId)}>open</button>}
+            <li key={r.resultId} className={current ? 'is-current' : ''}>
+              <button disabled={current} onClick={() => onOpen(r.resultId)} title={r.jobTitle}>
+                <span className="rp-history__score">{r.score ?? '-'}</span>
+                <span className="rp-history__body">
+                  <span className="rp-history__role">{r.jobTitle}</span>
+                  <span className="rp-history__date">{fmt(r.date)}{current ? ' · viewing' : ''}</span>
+                </span>
+                {label && <span className={`rp-history__delta rp-history__delta--${tone}`}>{label}</span>}
+              </button>
             </li>
           )
         })}
       </ol>
-      <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', marginTop: '0.75rem' }}>
-        Score changes are shown only between versions of the same resume for the same target role. A new role or a very different resume starts a fresh comparison.
-      </p>
+      <p className="rp-history__note">Score changes compare versions of the same resume for the same role. A new role or a very different resume starts a fresh comparison.</p>
     </div>
   )
 }

@@ -1,5 +1,4 @@
-﻿import { useState } from 'react'
-import { motion } from 'framer-motion'
+﻿import { useEffect, useState } from 'react'
 import ScoreDashboard from './ScoreDashboard'
 import FirstImpression from './FirstImpression'
 import HardTruth from './HardTruth'
@@ -15,216 +14,211 @@ import ThirtyDayPlan from './ThirtyDayPlan'
 import LeadCapture from './LeadCapture'
 import Disclaimer from '../Disclaimer'
 import YourRoasts from './YourRoasts'
+import { usePlan, priceLabel } from '../../usePlan'
 
-function SectionHeader({ num, title, amberAccent }) {
+// The 13 report sections, in order. `free` sections are shown on the free report.
+// `single` sections are one card: the section heading replaces the card's own title.
+const SECTIONS = [
+  { id: 'score', title: 'Your score', sub: 'Seven signals a hiring manager reads, scored out of 100', free: true, group: 'The read' },
+  { id: 'issues', title: 'Top three issues', sub: 'What\'s working against you, in priority order', free: true, group: 'The read' },
+  { id: 'first', title: 'First impression', sub: 'What happens in the first six seconds', free: true, single: true, group: 'The read' },
+  { id: 'ats', title: 'ATS risk', sub: 'Will automated systems filter you out before a human sees you?', free: true, group: 'The read' },
+  { id: 'truth', title: 'The hard truth', sub: 'What\'s really going on beneath the score', free: true, group: 'The read' },
+  { id: 'presence', title: 'Executive presence', sub: 'Whether you read at the level you\'re aiming for', single: true, group: 'The detail' },
+  { id: 'advantages', title: 'Hidden advantages', sub: 'What makes you different that isn\'t coming through on paper', single: true, group: 'The detail' },
+  { id: 'industry', title: 'Industry translation', sub: 'Where your experience gets lost between industries', single: true, group: 'The detail' },
+  { id: 'rewrites', title: 'Rewrite suggestions', sub: 'Your highest-impact lines, before and after', group: 'The detail' },
+  { id: 'networking', title: 'Networking strategy', sub: 'Who to contact, where to show up, what to say', group: 'The playbook' },
+  { id: 'positioning', title: 'Positioning strategy', sub: 'Your narrative and the words to own', group: 'The playbook' },
+  { id: 'linkedin', title: 'LinkedIn rewrite', sub: 'Headline, about section and experience framing, ready to paste', single: true, group: 'The playbook' },
+  { id: 'plan', title: '30-day plan', sub: 'The moves, week by week', single: true, group: 'The playbook' },
+]
+
+const fmtDate = (d, opts = { day: 'numeric', month: 'long', year: 'numeric' }) => new Date(d).toLocaleDateString('en-AU', opts)
+
+function Section({ n, s, children }) {
   return (
-    <motion.div
-      className="section-gap"
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-    >
-      <div className="section-eyebrow">
-        <div className="section-num">0{num}</div>
-        <div className="section-line" />
-      </div>
-      <h2 className={`section-title ${amberAccent ? 'amber' : ''}`}>
-        {title.split('|').map((part, i) =>
-          i % 2 === 1 ? <em key={i}>{part}</em> : part
-        )}
-      </h2>
-    </motion.div>
+    <section id={`sec-${s.id}`} className={`rp-sec${s.single ? ' rp-sec--single' : ''}`} aria-labelledby={`h-${s.id}`}>
+      <header className="rp-sec__head">
+        <span className="rp-sec__num">{String(n).padStart(2, '0')}</span>
+        <div>
+          <h2 id={`h-${s.id}`} className="rp-sec__title">{s.title}</h2>
+          <p className="rp-sec__sub">{s.sub}</p>
+        </div>
+      </header>
+      {children}
+    </section>
   )
 }
 
-export default function Results({ data, isPaid, resultId, accessExpiresAt, accessExpired, rewritesLeft, owner, onRoastAgain, onOpenReport, userEmail, onRewrite, onReset, onUpgrade, onFindReports }) {
+export default function Results({ data, isPaid, resultId, jobTitle, accessExpiresAt, accessExpired, rewritesLeft, owner, onRoastAgain, onOpenReport, userEmail, onRewrite, onReset, onUpgrade, onFindReports }) {
   const [bannerDismissed, setBannerDismissed] = useState(false)
-  const accessUntil = accessExpiresAt
-    ? new Date(accessExpiresAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
-    : null
+  const [noteOpen, setNoteOpen] = useState(false)
+  const [active, setActive] = useState('score')
+  const price = priceLabel(usePlan())
+  const accessUntil = accessExpiresAt ? fmtDate(accessExpiresAt) : null
+
+  const visible = SECTIONS.filter(s => isPaid || s.free)
+  const content = {
+    score: <ScoreDashboard scores={data.scores} isPaid={isPaid} />,
+    issues: data.topIssues?.length > 0 && (
+      <ol className="rp-issues">
+        {data.topIssues.slice(0, 3).map((issue, i) => (
+          <li key={i}><span className="rp-issues__n">{i + 1}</span><span className="rp-issues__t">{issue}</span></li>
+        ))}
+      </ol>
+    ),
+    first: data.firstImpression && <FirstImpression data={data.firstImpression} isPaid={isPaid} />,
+    ats: data.atsRisk && <ATSRisk data={data.atsRisk} isPaid={isPaid} />,
+    truth: data.hardTruth && <HardTruth data={data.hardTruth} isPaid={isPaid} onUnlock={() => go('upgrade')} />,
+    presence: data.executivePresence && <ExecutivePresence data={data.executivePresence} />,
+    advantages: data.hiddenAdvantages && <HiddenAdvantages data={data.hiddenAdvantages} />,
+    industry: data.industryTranslation && <IndustryGaps data={data.industryTranslation} />,
+    rewrites: data.rewriteSuggestions && <RewriteSuggestions data={data.rewriteSuggestions} onRewrite={onRewrite} resultId={resultId} rewritesLeft={rewritesLeft} />,
+    networking: data.networkingStrategy && <NetworkingStrategy data={data.networkingStrategy} />,
+    positioning: data.positioningStrategy && <PositioningStrategy data={data.positioningStrategy} />,
+    linkedin: data.linkedInRewrite && <LinkedInRewrite data={data.linkedInRewrite} />,
+    plan: data.thirtyDayPlan && <ThirtyDayPlan data={data.thirtyDayPlan} />,
+  }
+
+  // Highlight the section being read in the navigation
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((entries) => {
+      const hit = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
+      if (hit) setActive(hit.target.id.replace('sec-', ''))
+    }, { rootMargin: '-120px 0px -60% 0px' })
+    document.querySelectorAll('.rp-sec').forEach(el => io.observe(el))
+    return () => io.disconnect()
+  }, [isPaid, resultId])
+
+  const go = (id) => {
+    const el = document.getElementById(`sec-${id}`) || document.getElementById('rp-upgrade')
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 88, behavior: 'smooth' })
+  }
+
+  const groups = ['The read', 'The detail', 'The playbook']
 
   return (
-    <motion.div
-      key="results"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.5 }}
-    >
+    <div className="rp">
       {/* Print-only cover page */}
       <div className="print-cover">
         <div className="print-cover__brand">not ur regular hr</div>
         <div className="print-cover__title">Roast My Resume</div>
         <div className="print-cover__subtitle">Full Analysis Report</div>
         {userEmail && <div className="print-cover__email">{userEmail}</div>}
-        <div className="print-cover__date">{new Date().toLocaleDateString('en-AU', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
+        <div className="print-cover__date">{fmtDate(new Date())}</div>
       </div>
 
-      <div className="results">
-
-        {/* Dismissible AI context banner */}
-        {!bannerDismissed && (
-          <div className="ai-banner no-print">
-            <p className="ai-banner__text">
-              <span className="ai-banner__label">Roast the resume. Not the human.</span>
-              An indicative assessment, written by AI and shaped by HR expertise. Check every suggestion reflects your real experience before you use it. Your score is a guide to improvement, not a measure of your professional worth.
-            </p>
-            <button className="ai-banner__close" onClick={() => setBannerDismissed(true)} aria-label="Dismiss">✕</button>
+      <header className="rp-head no-print">
+        <div className="rp-head__inner">
+          <div>
+            <p className="rp-head__kicker">{isPaid ? 'Full report' : 'Free roast'}</p>
+            <h1 className="rp-head__title">{jobTitle ? <>Your roast for <span>{jobTitle}</span></> : 'Your roast'}</h1>
+            {isPaid && accessUntil && <p className="rp-head__meta">This report stays online until {accessUntil}. The PDF is yours to keep.</p>}
           </div>
-        )}
-
-        {isPaid && (
-          <div className="no-print" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.4rem', marginBottom: '1.5rem' }}>
-            <a className="btn btn--ghost" href={`/api/results/${resultId}/pdf`} download="resume-roast-report.pdf" style={{ fontSize: '0.85rem' }}>
-              Download PDF report
-            </a>
-            <p className="pdf-hint">
-              The PDF is yours to keep.{accessUntil ? ` This report stays online until ${accessUntil}.` : ''}
-            </p>
-          </div>
-        )}
-
-        {owner?.canRoast && (
-          <div className="ai-banner beta-banner no-print">
-            <p className="ai-banner__text">
-              <span className="ai-banner__label">Beta access</span>
-              Unlimited full roasts until {new Date(owner.generationExpiresAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}. Made changes? Get roasted again.
-            </p>
-            <button className="btn btn--primary beta-banner__btn" onClick={onRoastAgain}>Roast another version →</button>
-          </div>
-        )}
-
-        {owner?.canRoast && <YourRoasts currentId={resultId} onOpen={onOpenReport} />}
-
-        {accessExpired && (
-          <div className="ai-banner no-print">
-            <p className="ai-banner__text">
-              <span className="ai-banner__label">Online access ended</span>
-              The full version of this report was available online for 90 days after it was generated. Check your email for your PDF copy, or{' '}
-              <button className="link-button" onClick={onFindReports}>email me my report links</button>.
-            </p>
-          </div>
-        )}
-
-        {/* ── Section 1: The Score ── */}
-        <SectionHeader num={1} title="The Hard|Truth" />
-
-        <ScoreDashboard scores={data.scores} isPaid={isPaid} />
-
-        {/* Top 3 issues - free teaser */}
-        {data.topIssues?.length > 0 && (
-          <motion.div
-            className="card result-block"
-            style={{ marginTop: '1rem' }}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.05 }}
-          >
-            <div className="card-header" style={{ marginBottom: '1.25rem' }}>
-              <div className="card-header__icon">⚠️</div>
-              <div>
-                <div className="card-header__title">Top 3 Issues Working Against You</div>
-                <div className="card-header__sub">
-                  {isPaid ? 'Full breakdown below' : 'Unlock the full report to see what\'s holding it back and how to fix it'}
-                </div>
-              </div>
-            </div>
-            <ol style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              {data.topIssues.slice(0, 3).map((issue, i) => (
-                <li key={i} style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
-                  <span style={{
-                    fontFamily: 'var(--mono)',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    color: 'var(--accent)',
-                    background: 'rgba(45,27,105,0.1)',
-                    border: '2px solid var(--accent)',
-                    borderRadius: '50%',
-                    width: '24px',
-                    height: '24px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    marginTop: '0.1rem',
-                  }}>{i + 1}</span>
-                  <span style={{ fontSize: '0.95rem', fontWeight: 600, lineHeight: 1.5, color: 'var(--text)' }}>{issue}</span>
-                </li>
-              ))}
-            </ol>
-          </motion.div>
-        )}
-
-        <div style={{ height: '1rem' }} />
-        <FirstImpression data={data.firstImpression} isPaid={isPaid} />
-        <div style={{ height: '1rem' }} />
-        <ATSRisk data={data.atsRisk} isPaid={isPaid} />
-
-        {/* HardTruth: always shown — free users see card 1 + blurred cards 2-4 */}
-        {data.hardTruth && (
-          <>
-            <div style={{ height: '1rem' }} />
-            <HardTruth data={data.hardTruth} isPaid={isPaid} onUpgrade={onUpgrade} />
-          </>
-        )}
-
-        {/* ── Paid: full detail sections ── */}
-        {isPaid && (
-          <>
-            <div style={{ height: '1rem' }} />
-            <ExecutivePresence data={data.executivePresence} />
-            <div style={{ height: '1rem' }} />
-            <HiddenAdvantages data={data.hiddenAdvantages} />
-            <div style={{ height: '1rem' }} />
-            <IndustryGaps data={data.industryTranslation} />
-            <div style={{ height: '1rem' }} />
-            <RewriteSuggestions data={data.rewriteSuggestions} onRewrite={onRewrite} resultId={resultId} rewritesLeft={rewritesLeft} />
-          </>
-        )}
-
-        {/* ── Section 2: Unfair Advantage Playbook ── */}
-        {isPaid && (
-          <>
-            <SectionHeader num={2} title="The Unfair|Advantage Playbook" amberAccent />
-            <NetworkingStrategy data={data.networkingStrategy} />
-            <div style={{ height: '1rem' }} />
-            <PositioningStrategy data={data.positioningStrategy} />
-            {data.linkedInRewrite && (
-              <>
-                <div style={{ height: '1rem' }} />
-                <LinkedInRewrite data={data.linkedInRewrite} />
-              </>
+          <div className="rp-head__actions">
+            {isPaid && (
+              <a className="rm-btn rm-btn--ghost" href={`/api/results/${resultId}/pdf`} download="resume-roast-report.pdf">Download PDF report</a>
             )}
-            {data.thirtyDayPlan && (
-              <>
-                <div style={{ height: '1rem' }} />
-                <ThirtyDayPlan data={data.thirtyDayPlan} />
-              </>
+            {owner?.canRoast && (
+              <button className="rm-btn rm-btn--primary" onClick={onRoastAgain}>Roast another version</button>
             )}
-          </>
-        )}
-
-        {/* Social proof line */}
-        {!isPaid && (
-          <p className="social-proof-line">
-            Tested by HR professionals, founders and job seekers across Australia.
-          </p>
-        )}
-
-        {/* Lead capture for free users */}
-        {!isPaid && !accessExpired && <LeadCapture onUpgrade={onUpgrade} />}
-
-        <div className="no-print" style={{ textAlign: 'center', marginTop: '4rem' }}>
-          <button className="btn btn--ghost" onClick={onReset}>
-            Roast another resume →
-          </button>
+          </div>
         </div>
-      </div>
+      </header>
 
-      <Disclaimer />
+      <div className="rp-grid">
+        <aside className="rp-side no-print" aria-label="Report sections">
+          <nav className="rp-nav">
+            {groups.map(g => (
+              <div key={g} className="rp-nav__group">
+                <p className="rp-nav__label">{g}</p>
+                <ol>
+                  {SECTIONS.filter(s => s.group === g).map((s) => {
+                    const n = SECTIONS.indexOf(s) + 1
+                    const locked = !isPaid && !s.free
+                    return (
+                      <li key={s.id}>
+                        <button className={`rp-nav__item${active === s.id ? ' is-on' : ''}${locked ? ' is-locked' : ''}`} onClick={() => go(locked ? 'upgrade' : s.id)}>
+                          <span className="rp-nav__n">{String(n).padStart(2, '0')}</span>
+                          <span className="rp-nav__t">{s.title}</span>
+                          {locked && <span className="rp-nav__lock">Full report</span>}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ol>
+              </div>
+            ))}
+          </nav>
+
+          {owner?.canRoast && (
+            <div className="rp-access">
+              <p className="rp-access__label">Beta access</p>
+              <p className="rp-access__text">Unlimited full roasts until {fmtDate(owner.generationExpiresAt, { day: 'numeric', month: 'long' })}. Made changes? Get roasted again.</p>
+            </div>
+          )}
+          {owner?.canRoast && (
+            <button className="rp-side__link link-button" onClick={() => document.getElementById('rp-roasts')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Past roasts and score history</button>
+          )}
+          <button className="rp-side__link link-button" onClick={onFindReports}>Email me my report links</button>
+        </aside>
+
+        <main className="rp-main">
+          {!bannerDismissed && (
+            <div className="rp-note no-print">
+              <p>
+                <b>Roast the resume. Not the human.</b> Generated by AI, informed by Farzana Khan's HR expertise. Check every suggestion reflects your real experience before you use it.
+                <span className={`rp-note__more${noteOpen ? ' is-open' : ''}`}> This is an indicative assessment. Your score is a guide to improvement, not a measure of your professional worth.</span>
+                <button type="button" className="rp-note__toggle link-button" aria-expanded={noteOpen} onClick={() => setNoteOpen(o => !o)}>{noteOpen ? 'Less' : 'More'}</button>
+              </p>
+              <button type="button" className="rp-note__close" onClick={() => setBannerDismissed(true)} aria-label="Close this note">Close</button>
+            </div>
+          )}
+
+          {accessExpired && (
+            <div className="rp-note rp-note--warn no-print">
+              <p><b>Online access ended.</b> The full version of this report was available online for 90 days after it was generated. Check your email for your PDF copy, or{' '}
+                <button className="link-button" onClick={onFindReports}>email me my report links</button>.</p>
+            </div>
+          )}
+
+          {visible.map((s) => content[s.id] ? (
+            <Section key={s.id} n={SECTIONS.indexOf(s) + 1} s={s}>
+              {content[s.id]}
+              {s.id === 'issues' && !isPaid && !accessExpired && (
+                <p className="rp-nudge no-print">
+                  <span>That's what's wrong. The full report shows why, and what to write instead.</span>
+                  <button type="button" className="rm-link" onClick={() => go('upgrade')}>See the full report, {price}</button>
+                </p>
+              )}
+            </Section>
+          ) : null)}
+
+          {!isPaid && !accessExpired && (
+            <div id="rp-upgrade">
+              <LeadCapture onUpgrade={onUpgrade} />
+            </div>
+          )}
+
+          {owner?.canRoast && (
+            <section id="rp-roasts" className="rp-sec rp-roasts no-print">
+              <header className="rp-sec__head"><div><h2 className="rp-sec__title">Score history</h2><p className="rp-sec__sub">Every version you've roasted, with your score each time</p></div></header>
+              <YourRoasts currentId={resultId} onOpen={onOpenReport} />
+            </section>
+          )}
+
+          <div className="rp-end no-print">
+            <button className="rm-btn rm-btn--ghost" onClick={onReset}>Roast another resume</button>
+          </div>
+          <Disclaimer />
+        </main>
+      </div>
 
       <footer className="footer no-print">
-        <p>not ur regular hr - est. 2016 &copy; 2026 · built different. because you deserve better than a template.</p>
+        <p>not ur regular hr · est. 2016 · © 2026 · because you deserve better than a template.</p>
       </footer>
-    </motion.div>
+    </div>
   )
 }

@@ -1,0 +1,86 @@
+{
+  "_note": "Sample report for design review and PDF previews only. Fictional candidate, example content.",
+  "jobTitle": "Head of People",
+  "scores": {
+    "overall": 57,
+    "brutalOneLiner": "Ten years of HR, written like a job description nobody asked for.",
+    "atsCompatibility": { "score": 68, "insight": "Clean single-column layout, but 'Head of People' language barely appears, so keyword matches will be thin." },
+    "executivePresence": { "score": 44, "insight": "Every bullet starts with 'supported' or 'responsible for', which reads as a capable deputy, not a head of function." },
+    "clarity": { "score": 62, "insight": "Easy to scan, but the summary spends three lines on values before saying what you do." },
+    "strategicPositioning": { "score": 41, "insight": "Nothing ties your work to business outcomes, so the step up to Head of People looks like a leap rather than the next move." },
+    "credibilitySignals": { "score": 70, "insight": "Recognisable employers and a CAHRI credential do real work here." },
+    "impactEvidence": { "score": 39, "insight": "One number in two pages. The 12-site restructure is your best story and it's told as a task." },
+    "industryTranslation": { "score": 63, "insight": "Retail language travels reasonably well to the services roles you're targeting." }
+  },
+  "topIssues": [
+    "'Responsible for' opens six of your eight bullets",
+    "The 12-site restructure is buried as a supporting task",
+    "No line says what changed because you were there"
+  ],
+  "firstImpression": {
+    "headline": "Reliable operator, not yet a leader",
+    "sixSecondRead": "I see someone who has kept a lot of plates spinning across retail sites. I don't see a single decision they owned or a number they moved, so I'm reading this as a strong HRBP, not my next Head of People.",
+    "immediateSignals": ["Ten years of steady progression across two well-known retail groups", "A CAHRI credential near the top, where it should be"],
+    "visualGaps": ["A three-line summary that never names the role you want", "Skills listed as tools, with no leadership capability shown"],
+    "hirabilityVerdict": "Shortlist-able for senior HRBP roles today. For Head of People, a hiring manager will read this as a stretch."
+  },
+  "atsRisk": {
+    "riskLevel": "Medium",
+    "keywordGaps": ["People strategy", "Workforce planning", "Organisational design", "Executive leadership team"],
+    "formattingIssues": ["Dates sit in a right-aligned column that some systems read out of order"],
+    "quickFixes": ["Put 'People strategy' and 'Organisational design' in your summary, where your experience supports them", "Move dates onto the same line as each job title"]
+  },
+  "hardTruth": {
+    "coreDisconnect": "You're applying for a role that sets people strategy, with a resume that proves you execute other people's. The experience is probably there. The evidence isn't on the page.",
+    "whatRecruitersActuallySee": "Honestly? A safe pair of hands. Someone I'd hire to run ER cases and onboarding. I don't see the person who'd sit at the leadership table and argue for a different org structure.",
+    "unintentionalSignals": ["'Supported leaders through a restructure' signals you were in the room, not running it", "Listing Workday first under skills tells a hiring manager your strength is systems, not strategy", "'Passionate about culture' is the line every HR resume uses, so it reads as filler"],
+    "whereExperienceGetsLost": "The restructure across 12 sites is a Head of People story: change design, consultation, union engagement, a new structure that stuck. Right now it's one line, written as support work, in your second job."
+  },
+  "executivePresence": {
+    "presenceRating": "Developing",
+    "languageAnalysis": "Your verbs are support verbs: assisted, coordinated, supported, helped. Senior hiring managers read verbs as a proxy for decision rights, and yours say you didn't have any.",
+    "presenceSignals": ["You report into an executive in your current role", "You've presented to a board subcommittee"],
+    "presenceGaps": ["No decision you made is named", "No budget, headcount or scope appears anywhere"],
+    "repositioningAdvice": "Lead every bullet with the decision or outcome you owned, then the scope. Put headcount and site count in your title line so scale is the first thing they read."
+  },
+  "hiddenAdvantages": {
+    "overlookedStrengths": ["Union negotiation experience, which most HRBPs never get", "Building a policy suite from scratch, which is a people strategy artefact"],
+    "uniquePositioning": "An HR leader who has run change at site level and knows what it costs on the floor, not just on the slide.",
+    "howToAmplify": ["Give the union negotiation its own bullet with the outcome", "Name the policy suite in your summary as something you designed"]
+  },
+  "industryTranslation": {
+    "translationGaps": ["'Store teams' and 'district managers' read as retail-only to a services employer"],
+    "languageToAdopt": ["Frontline teams", "Operational leaders", "Distributed workforce"],
+    "reframingSuggestions": ["Describe the 12 sites as a distributed workforce of 1,400 people, if that's accurate"]
+  },
+  "rewriteSuggestions": [
+    { "section": "Experience, HR Business Partner", "originalText": "Responsible for employee relations and policy across 12 sites.", "issue": "Describes a duty, not an outcome", "whyItHurts": "'Responsible for' tells a hiring manager what you were asked to do, not what changed because you did it.", "direction": "Led employee relations across 12 sites, resolving [add number] cases a year and rewriting the policy suite leaders now use. Puts ownership and scale first." },
+    { "section": "Experience, restructure", "originalText": "Supported leaders through a restructure.", "issue": "Your biggest story, told as support work", "whyItHurts": "This is the closest thing on the page to Head of People work, and the verb makes it sound like you took notes.", "direction": "Designed and ran a 12-site restructure, including consultation and union negotiation, landing the new structure in [add timeframe]. Shows you can lead change, not just support it." },
+    { "section": "Summary", "originalText": "Passionate HR professional who loves building great cultures.", "issue": "Generic and unprovable", "whyItHurts": "Every HR resume says this, so it reads as filler in the most valuable three lines you have.", "direction": "HR leader with ten years across distributed retail teams, now focused on people strategy, change and the systems that make them stick. Names the role you want in the first line." }
+  ],
+  "networkingStrategy": {
+    "targetTitles": ["Chief Operating Officer at 200 to 800 person services businesses", "Heads of People one step ahead of you", "Executive search consultants who place HR leaders"],
+    "approachStrategy": "Lead with the restructure story. Operators care about change that landed; HR peers care about how you handled consultation.",
+    "communities": ["Your state's AHRI network events (worth checking dates)", "HR leaders' peer groups on LinkedIn"],
+    "events": ["People and culture leadership breakfasts in your city", "Industry change and transformation forums"],
+    "connectionTemplate": "Hi Sam, I've just led a 12-site restructure in retail and I'm keen to learn how you approached the people side of growth at your stage. Would you be open to a 15-minute call?"
+  },
+  "positioningStrategy": {
+    "narrativeAngle": "The HR leader who has done change on the floor, not just designed it on paper.",
+    "linkedinHeadline": "HR leader | Change, restructure and people strategy across distributed teams | CAHRI",
+    "elevatorPitch": "I've spent ten years in HR across retail, most recently leading a 12-site restructure. I'm looking for a Head of People role where I can set the strategy, not just deliver it.",
+    "keywordsToOwn": ["People strategy", "Organisational design", "Change leadership", "Distributed workforce"]
+  },
+  "linkedInRewrite": {
+    "headline": "HR leader | Change, restructure and people strategy across distributed teams | CAHRI",
+    "aboutSection": "I've spent ten years in HR across two retail groups, most recently leading a 12-site restructure from design through consultation to a structure that stuck. I'm at my best where people strategy meets the floor: designing the change and staying close enough to see what it costs. Now looking for a Head of People role in a growing services business.",
+    "experienceFraming": "Open each role with your scope (sites, headcount, who you reported to), then two outcomes you owned.",
+    "featuredSection": "Pin a short post on what you learned running the restructure."
+  },
+  "thirtyDayPlan": {
+    "week1": { "title": "Fix the evidence", "tasks": ["Rewrite your top three bullets with outcomes", "Add scope to every job title line"] },
+    "week2": { "title": "Rebuild your profile", "tasks": ["Paste the new headline and about section", "Ask two leaders for recommendations that mention the restructure"] },
+    "week3": { "title": "Start conversations", "tasks": ["Send five messages to Heads of People one step ahead", "Book one coffee with an executive search consultant"] },
+    "week4": { "title": "Apply with intent", "tasks": ["Apply to three roles that match the new positioning", "Roast the new version and compare your score"] }
+  }
+}

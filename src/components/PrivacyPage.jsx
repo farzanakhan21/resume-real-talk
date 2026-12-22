@@ -4,7 +4,7 @@ import LandingFooter from './landing/LandingFooter'
 
 // Plain-English privacy policy. Keep this in step with what the code does:
 // server.js (/api/analyze, retention cron), lib/emails.js, index.html (GA).
-export default function PrivacyPage({ onNavigate }) {
+export default function PrivacyPage({ onNavigate, onFindReports }) {
   return (
     <motion.div
       key="privacy"
@@ -14,7 +14,7 @@ export default function PrivacyPage({ onNavigate }) {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.35 }}
     >
-      <LandingNav onNavigate={onNavigate} />
+      <LandingNav onNavigate={onNavigate} onFindReports={onFindReports} />
       <div className="lp-faq-hero">
         <span className="lp-section-tag lp-section-tag--gold">✦ legal</span>
         <h1 className="lp-faq-hero__title">Privacy Policy</h1>
@@ -93,7 +93,7 @@ export default function PrivacyPage({ onNavigate }) {
           </div>
         </div>
       </div>
-      <LandingFooter onNavigate={onNavigate} />
+      <LandingFooter onNavigate={onNavigate} onFindReports={onFindReports} />
     </motion.div>
   )
 }

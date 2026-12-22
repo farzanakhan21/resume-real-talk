@@ -1,51 +1,63 @@
 ﻿/* ── Design tokens ── */
 :root {
-  /* ── Dusty Plum brand palette ── */
-  --plum:       #6B4A7A;   /* primary brand colour */
-  --plum-dark:  #4D3358;   /* hover / pressed */
-  --plum-light: #9B7AAA;   /* muted / secondary */
-  --plum-tint:  #F0E8F5;   /* light plum backgrounds */
-  --plum-tint2: #E3D5EC;   /* plum borders / dividers */
-  --gold:       #D4A84B;   /* accent gold */
-  --ink:        #1C1220;   /* near-black, plum undertone — dark bg */
+  /* ── nurhr / Roast My Resume design system ── */
+  --cream:      #F7F3EB;   /* page */
+  --paper:      #FFFDF8;   /* surfaces */
+  --cream-2:    #EFE8DA;   /* tinted panels, inputs, tracks */
+  --cream-3:    #E4DACA;   /* tinted borders */
+  --plum:       #421D35;   /* primary: buttons, dark surfaces, headings */
+  --plum-2:     #5A2A4A;   /* hover */
+  --plum-wash:  #EFE6EA;   /* light plum backgrounds */
+  --gold:       #B69A60;   /* accents, rules, annotations */
+  --gold-ink:   #765D2A;   /* gold used as text on cream */
+  --gold-wash:  #F3EBDB;
+  --ink:        #282326;   /* body text */
+  --ink-2:      #5E5559;   /* secondary text */
+  --ink-3:      #6E656A;   /* tertiary text */
+  --roast:      #BD3F35;   /* roast red: issues, critical scores, annotations */
+  --roast-wash: #F6E4E0;
+  --line:       rgba(40, 35, 38, 0.12);
+  --line-2:     rgba(40, 35, 38, 0.2);
 
-  /* Backgrounds */
-  --bg: #FFFFFF;
-  --bg-card: var(--plum-tint);
-  --bg-elevated: var(--plum-tint2);
-  --bg-dark: var(--ink);
-  --bg-input: #FFFFFF;
+  --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --sans:  'DM Sans', 'Helvetica Neue', Arial, sans-serif;
 
-  /* Borders */
-  --border: #E5E7EB;
-  --border-dark: #0A0A0A;
-  --border-accent: rgba(107, 74, 122, 0.25);
-  --border-amber: rgba(212, 168, 75, 0.3);
+  /* Legacy names mapped onto the system */
+  --plum-dark:  var(--plum-2);
+  --plum-light: var(--ink-3);
+  --plum-tint:  var(--plum-wash);
+  --plum-tint2: var(--cream-3);
 
-  /* Text */
-  --text: #0A0A0A;
-  --text-secondary: #6B7280;
-  --text-tertiary: #9CA3AF;
-  --text-on-dark: #F9FAFB;
+  --bg: var(--cream);
+  --bg-card: var(--paper);
+  --bg-elevated: var(--cream-2);
+  --bg-dark: var(--plum);
+  --bg-input: var(--paper);
 
-  /* Brand */
+  --border: var(--line);
+  --border-dark: var(--line-2);
+  --border-accent: var(--line);
+  --border-amber: rgba(182, 154, 96, 0.4);
+
+  --text: var(--ink);
+  --text-secondary: var(--ink-2);
+  --text-tertiary: var(--ink-3);
+  --text-on-dark: var(--cream);
+
   --accent: var(--plum);
-  --accent-hover: var(--plum-dark);
-  --amber: var(--gold);
-  --green: #2A6B3A;
-  --red: #B33A2A;
+  --accent-hover: var(--plum-2);
+  --amber: var(--gold-ink);
+  --green: var(--plum);
+  --red: var(--roast);
 
-  /* Type */
-  --font: 'Space Grotesk', sans-serif;
-  --mono: 'Space Mono', monospace;
+  --font: var(--sans);
+  --mono: var(--sans);
 
-  /* Geometry - flat and editorial */
-  --radius: 4px;
-  --radius-sm: 2px;
+  --radius: 10px;
+  --radius-sm: 6px;
 
-  /* Hard shadows - no blur, graphic feel */
-  --shadow: 4px 4px 0 var(--border-dark);
-  --shadow-sm: 2px 2px 0 var(--border-dark);
+  --shadow: 0 1px 2px rgba(40, 35, 38, 0.04), 0 12px 28px -18px rgba(40, 35, 38, 0.25);
+  --shadow-sm: 0 1px 2px rgba(40, 35, 38, 0.06);
 }
 
 /* ── Reset ── */
@@ -1959,24 +1971,19 @@ select.input { cursor: pointer; appearance: none; background-image: url("data:im
    ═══════════════════════════════════════════════ */
 
 :root {
-  /* ── Spec design tokens (Dusty Plum) ── */
-  --bg:            #FFFFFF;
-  --bg-soft:       var(--plum-tint);
+  /* ── Landing tokens → mapped onto the design system ── */
+  --bg-soft:       var(--cream-2);
   --purple:        var(--plum);
-  --purple-deep:   var(--plum-dark);
-  --purple-ink:    var(--plum-dark);
-  --purple-tint:   var(--plum-tint);
-  --purple-tint-2: var(--plum-tint);
-  --text:          #1A1A2E;
-  --text-muted:    #62616F;
-  --border:        var(--plum-tint2);
-  --radius-lg:     20px;
-  --radius-md:     16px;
-  --radius-sm:     12px;
-  --font:          'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --purple-deep:   var(--plum-2);
+  --purple-ink:    var(--plum-2);
+  --purple-tint:   var(--plum-wash);
+  --purple-tint-2: var(--cream-2);
+  --text-muted:    var(--ink-2);
+  --radius-lg:     14px;
+  --radius-md:     10px;
   --maxw:          1160px;
-  --shadow-card:   0 1px 2px rgba(28,18,32,0.04), 0 12px 28px -16px rgba(77,51,88,0.20);
-  --shadow-float:  0 30px 70px -28px rgba(77,51,88,0.45), 0 2px 6px rgba(28,18,32,0.05);
+  --shadow-card:   var(--shadow);
+  --shadow-float:  0 30px 60px -30px rgba(40,35,38,0.35), 0 2px 6px rgba(40,35,38,0.05);
 
   /* ── lp-* tokens → mapped to spec ── */
   --lp-purple:       var(--purple);
@@ -1988,10 +1995,10 @@ select.input { cursor: pointer; appearance: none; background-image: url("data:im
   --lp-cream:        var(--bg-soft);
   --lp-cream-dark:   var(--purple-tint-2);
   --lp-gold:         var(--gold);
-  --lp-gold-light:   #F5EDD0;
+  --lp-gold-light:   var(--gold-wash);
   --lp-text:         var(--text);
   --lp-text-muted:   var(--text-muted);
-  --lp-serif:        'DM Serif Display', serif;
+  --lp-serif:        var(--serif);
   --lp-sans:         var(--font);
   --lp-border:       var(--border);
   --lp-radius-lg:    var(--radius-lg);

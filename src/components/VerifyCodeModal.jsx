@@ -36,14 +36,14 @@ export default function VerifyCodeModal({ who, reason = 'roast', autoSend = fals
 
   return (
     <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <motion.div className="modal" initial={{ opacity: 0, scale: 0.95, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 16 }} transition={{ duration: 0.25 }}>
+      <motion.div role="dialog" aria-modal="true" aria-label="Confirm your email" className="modal" initial={{ opacity: 0, scale: 0.95, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 16 }} transition={{ duration: 0.25 }}>
         <button className="modal__close" onClick={onClose} aria-label="Close">✕</button>
         <div className="modal__badge">quick check</div>
         <h2>{reason === 'payment' ? 'One last step' : 'Is it really you?'}</h2>
         <p>{intro}</p>
         <form onSubmit={submit} noValidate>
           <div className="field">
-            <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+            <input className="input" aria-label="6-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="123456" autoFocus
               aria-label="6-digit code" style={{ letterSpacing: '0.4em', fontSize: '1.3rem', textAlign: 'center' }} />
           </div>

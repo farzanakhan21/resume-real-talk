@@ -24,7 +24,7 @@ export default function PaywallModal({ email, onClose, onUpgrade, loading, onFin
         onClick={e => e.target === e.currentTarget && onClose()}
       >
         <motion.div
-          className="modal"
+          role="dialog" aria-modal="true" aria-label="Get the full report" className="modal"
           style={{ maxWidth: 520 }}
           initial={{ opacity: 0, y: 24, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -58,6 +58,7 @@ export default function PaywallModal({ email, onClose, onUpgrade, loading, onFin
             <label className="field__label" style={{ fontSize: '0.72rem' }}>Got a promo code?</label>
             <input
               className="input"
+              aria-label="Promo code (optional)"
               style={{ fontSize: '0.9rem' }}
               value={promoCode}
               onChange={e => { setPromoCode(e.target.value); setPromoError('') }}

@@ -84,12 +84,12 @@ export default function Results({ data, isPaid, resultId, accessExpiresAt, acces
         )}
 
         {owner?.canRoast && (
-          <div className="ai-banner no-print" style={{ alignItems: 'center' }}>
+          <div className="ai-banner beta-banner no-print">
             <p className="ai-banner__text">
               <span className="ai-banner__label">Beta access</span>
               Unlimited full roasts until {new Date(owner.generationExpiresAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}. Made changes? Get roasted again.
             </p>
-            <button className="btn btn--primary" style={{ whiteSpace: 'nowrap', fontSize: '0.85rem' }} onClick={onRoastAgain}>Roast another version →</button>
+            <button className="btn btn--primary beta-banner__btn" onClick={onRoastAgain}>Roast another version →</button>
           </div>
         )}
 

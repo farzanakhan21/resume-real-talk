@@ -209,10 +209,16 @@ h1, h2, h3, h4 { color: var(--ink); }
 .rm-founder__links { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 22px; }
 
 /* Testimonials */
-.rm-quotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+/* Seven cards: a row of four above a row of three, both full width */
+.rm-quotes { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.rm-quotes > * { grid-column: span 3; }
+.rm-quotes > :nth-child(n+5) { grid-column: span 4; }
+@media (max-width: 900px) { .rm-quotes > *, .rm-quotes > :nth-child(n+5) { grid-column: span 6; } .rm-quotes > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .rm-quotes > *, .rm-quotes > :nth-child(n+5) { grid-column: 1 / -1; } }
 .rm-quote { margin: 0; background: var(--cream); border: 1px solid var(--line); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
 .rm-quote p { font-family: var(--serif); font-size: 1.15rem; line-height: 1.4; margin: 0; color: var(--ink); }
 .rm-quote cite { font-style: normal; font-weight: 500; font-size: 0.85rem; color: var(--ink-3); }
+.rm-quote__how { display: block; font-weight: 400; font-size: 0.78rem; margin-top: 2px; }
 
 /* Free roast form section */
 .lp-form-hero { background: var(--plum); padding: 72px 24px 120px; text-align: left; }
@@ -264,6 +270,9 @@ h1, h2, h3, h4 { color: var(--ink); }
 .lp-terms h1, .faq-page h1 { font-family: var(--serif); font-weight: 500; color: var(--plum); }
 .lp-terms h2, .faq-page h2 { font-family: var(--serif); font-weight: 500; }
 
+/* Not enough margin for the side notes: keep them inside the sample resume */
+@media (max-width: 1240px) { .rm-note { position: static; display: block; width: auto; margin: 10px 0 0; } }
+@media (min-width: 961px) and (max-width: 1240px) { .rm-paper { padding-bottom: 60px; } .rm-sample { padding-bottom: 176px; } }
 @media (max-width: 960px) {
   .rm-hero__grid, .rm-founder, .rm-compare, .rm-pricing { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .rm-who { grid-template-columns: repeat(2, minmax(0, 1fr)); }

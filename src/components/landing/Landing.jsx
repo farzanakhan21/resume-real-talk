@@ -23,13 +23,15 @@ const WHO = [
   ['Just curious', 'Everything\'s fine - but what if you\'re leaving opportunities on the table without knowing it?'],
 ]
 
-// Verbatim quotes, named with each person's permission
+// Verbatim quotes, except the entry marked 'paraphrased': shown without quote marks and labelled
 const QUOTES = [
   ['I made immediate changes to my profile.', 'Michelle G.'],
   ['Got properly roasted and glad I paid for the analysis.', 'Cat H.'],
   ['The market needs something more refreshingly honest and actionable.', 'Sofia S.'],
   ['Unintentional signal is spot on.', 'May K.'],
   ['I was so curious from the roast, I deffs would pay for the full report.', 'Dinel P.'],
+  ['I did like its feedback. I think it\'s right that I need more examples. Thank you!!', 'Jodie S.'],
+  ['You rarely get your resume properly reviewed unless you personally know someone in HR or recruitment.', 'Sharon Z.', 'paraphrased'],
 ]
 
 function Hero({ onFindReports }) {
@@ -257,7 +259,9 @@ function Proof() {
         <p className="rm-kicker">Real user reactions</p>
         <h2 className="rm-h2">From people who've been roasted.</h2>
         <div className="rm-quotes">
-          {QUOTES.map(([q, who]) => (
+          {QUOTES.map(([q, who, paraphrased]) => paraphrased ? (
+            <div key={who} className="rm-quote"><p>{q}</p><cite>{who}<span className="rm-quote__how">Paraphrased from a conversation</span></cite></div>
+          ) : (
             <blockquote key={who} className="rm-quote"><p>"{q}"</p><cite>{who}</cite></blockquote>
           ))}
         </div>

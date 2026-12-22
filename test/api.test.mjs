@@ -556,6 +556,12 @@ describe('existing customers and edge cases', () => {
     assert.equal(p.promo_code, 'FREE100');
   });
 
+  test('the AI is told today\'s date, so Present roles are judged correctly', async () => {
+    const { buildReportPrompt } = await import('../lib/prompt.js');
+    const p = buildReportPrompt({ documentText: 'x', jobTitle: 'HR', company: 'A', today: new Date('2026-12-22T03:00:00Z') });
+    assert.match(String(typeof p === 'string' ? p : JSON.stringify(p)), /TODAY'S DATE: 22 December 2026/);
+  });
+
   test('CAREERBESTIE: one beta grant per customer, reuse never resets the 30 days', async () => {
     const id = (await t.analyze('bestie@example.com')).data.resultId;
     const c = await t.call('POST', '/api/create-checkout', { json: { resultId: id, promoCode: 'careerbestie' } });
